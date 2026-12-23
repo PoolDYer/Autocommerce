@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/errors/money_formatter.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
-import '../data/fake_catalog_repository.dart';
+import '../application/catalog_controller.dart';
 import '../domain/catalog_models.dart';
 
 class CatalogScreen extends ConsumerWidget {
@@ -18,12 +21,12 @@ class CatalogScreen extends ConsumerWidget {
       return;
     }
 
-    if (catalog.activeProductCount >=
-        CatalogController.freePlanMaxActiveProducts) {
+    if (!catalog.canAddActiveProduct) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Límite del plan Gratis alcanzado (20 productos activos). Desactiva uno o revisa tu plan.',
+            'Límite del plan ${catalog.quotaPolicy.tier.displayLabel} alcanzado '
+            '(${catalog.maxActiveProducts} productos activos). Desactiva uno o revisa tu plan.',
           ),
         ),
       );
@@ -39,7 +42,7 @@ class CatalogScreen extends ConsumerWidget {
       return;
     }
 
-    final added = ref
+    final outcome = ref
         .read(catalogProvider.notifier)
         .addDemoProduct(
           name: result.name,
@@ -47,16 +50,22 @@ class CatalogScreen extends ConsumerWidget {
           categoryId: result.categoryId,
         );
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          added
-              ? 'Producto agregado al catálogo DEMO.'
-              : 'No se pudo agregar: verifica los datos o el límite de 20 productos activos.',
-        ),
-      ),
+    final message = outcome.fold(
+      onSuccess: (_) => 'Producto agregado al catálogo DEMO.',
+      onFailure: (error) => error.userMessage,
     );
+
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
+
+  IconData _categoryIcon(String categoryId) => switch (categoryId) {
+    'cat-burgers' => LucideIcons.utensils,
+    'cat-dishes' => LucideIcons.flame,
+    'cat-drinks' => LucideIcons.cupSoda,
+    _ => LucideIcons.package,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,11 +77,12 @@ class CatalogScreen extends ConsumerWidget {
         title: const Text('Catálogo'),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.only(right: 14),
             child: Center(
               child: StatusBadge(
-                label: '${catalog.activeProductCount}/20 activos',
-                icon: Icons.inventory_2_outlined,
+                label:
+                    '${catalog.activeProductCount}/${catalog.maxActiveProducts} activos',
+                icon: LucideIcons.package,
                 tone: BadgeTone.info,
               ),
             ),
@@ -81,13 +91,13 @@ class CatalogScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddDemoProductDialog(context, ref),
-        icon: const Icon(Icons.add),
+        icon: const Icon(LucideIcons.plus, size: 19),
         label: const Text('Producto'),
       ),
       body: Column(
         children: [
           SizedBox(
-            height: 56,
+            height: 54,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -118,23 +128,45 @@ class CatalogScreen extends ConsumerWidget {
                     kind: ViewStateKind.empty,
                     title: 'Sin productos en esta categoría',
                     description:
-                        'Agrega productos con precios en soles (céntimos) para que el asistente responda con datos reales.',
+                        'Agrega un producto para que el asistente pueda cotizarlo.',
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 92),
                     itemCount: products.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final product = products[index];
-                      return Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
+                      return MotionEntrance(
+                        index: index,
+                        child: TactileCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  Container(
+                                    width: 46,
+                                    height: 46,
+                                    decoration: BoxDecoration(
+                                      color: product.available
+                                          ? AppColors.infoContainer
+                                          : Theme.of(context)
+                                                .colorScheme
+                                                .surfaceContainerHighest,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Icon(
+                                      _categoryIcon(product.categoryId),
+                                      size: 21,
+                                      color: product.available
+                                          ? AppColors.info
+                                          : Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -146,10 +178,10 @@ class CatalogScreen extends ConsumerWidget {
                                               .textTheme
                                               .titleMedium
                                               ?.copyWith(
-                                                fontWeight: FontWeight.w700,
+                                                fontWeight: FontWeight.w800,
                                               ),
                                         ),
-                                        const SizedBox(height: 4),
+                                        const SizedBox(height: 3),
                                         Text(
                                           product.description,
                                           style: Theme.of(context)
@@ -164,15 +196,29 @@ class CatalogScreen extends ConsumerWidget {
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    MoneyFormatter.formatPen(
-                                      product.priceMinor,
+                                  const SizedBox(width: 10),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
                                     ),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.successContainer,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      MoneyFormatter.formatPen(
+                                        product.priceMinor,
+                                      ),
+                                      style: const TextStyle(
+                                        color: AppColors.success,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13.5,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -184,8 +230,8 @@ class CatalogScreen extends ConsumerWidget {
                                         ? 'Disponible'
                                         : 'Agotado',
                                     icon: product.available
-                                        ? Icons.check_circle_outline
-                                        : Icons.pause_circle_outline,
+                                        ? LucideIcons.circleCheck
+                                        : LucideIcons.circlePause,
                                     tone: product.available
                                         ? BadgeTone.success
                                         : BadgeTone.warning,
@@ -206,20 +252,25 @@ class CatalogScreen extends ConsumerWidget {
                                   Switch(
                                     value: product.available,
                                     onChanged: (_) {
-                                      final updated = ref
+                                      final outcome = ref
                                           .read(catalogProvider.notifier)
                                           .toggleAvailability(product.id);
-                                      if (!updated && context.mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Límite del plan Gratis alcanzado (20 productos activos).',
-                                            ),
-                                          ),
-                                        );
-                                      }
+                                      outcome.fold(
+                                        onSuccess: (_) {},
+                                        onFailure: (error) {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  error.userMessage,
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                      );
                                     },
                                   ),
                                 ],

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/widgets/app_widgets.dart';
-import '../../auth/data/fake_auth_repository.dart';
+import '../../auth/application/auth_controller.dart';
 import '../../auth/domain/auth_session.dart';
 
 class AccountSecurityScreen extends ConsumerWidget {

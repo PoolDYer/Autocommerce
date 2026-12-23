@@ -21,20 +21,23 @@ flowchart LR
     EF --> FCM[Firebase Cloud Messaging] --> APP
 ```
 
-## 2. Arquitectura móvil (`app/`)
+## 2. Arquitectura móvil (`app/`) — Monolito Modular + Clean Architecture + SOLID
 
-Organización **feature-first**:
+Organización **feature-first por contextos acotados (Bounded Contexts)** con regla de dependencias estricta verificada automáticamente en CI (`test/architecture/architecture_rules_test.dart`):
 
-- `lib/app/`: `AutoCommerceApp`, proveedores raíz y shell de navegación de 5 destinos (`Inicio`, `Conversaciones`, `Pedidos`, `Catálogo`, `Negocio`).
-- `lib/core/config/`: `AppConfig` y `AppEnvironment` (`local`, `staging`, `prod`), configurados exclusivamente mediante `--dart-define` con variables públicas.
-- `lib/core/theme/`: sistema de diseño Material 3 propio (`AppTheme`, `AppColors`, tipografía escalable, contraste accesible, soporte de pantallas pequeñas).
-- `lib/core/routing/`: `GoRouter` con `StatefulShellRoute.indexedStack` y rutas tipadas para subpantallas.
-- `lib/core/errors/`: jerarquía de errores de dominio y utilidades de formato seguro (incluyendo `MoneyFormatter` sobre enteros en céntimos).
-- `lib/shared/`: widgets reutilizables (`DemoModeBanner`, `AsyncStateView`, `StatusBadge`, `MetricCard`, `SectionHeader`, estados vacío/error/sin conexión/límite).
-- `lib/features/<feature>/`:
-  - `domain/` (modelos inmutables e interfaces de repositorio cuando corresponde)
-  - `data/` (implementaciones `Fake*Repository` para Fase 1/tests y posteriormente `Supabase*Repository`)
-  - `presentation/` (pantallas, controladores Riverpod y componentes de UI)
+- `lib/app/`: `AutoCommerceApp`, `AppShell` (5 destinos) y **Composition Root** (`lib/app/di/app_module_providers.dart`), único archivo autorizado a cablear adaptadores concretos de `infrastructure/` contra los puertos de `domain/` mediante **Abstract Factory (`AppModuleFactory`)** según `AppEnvironment`.
+- `lib/core/domain/`: primitivas de dominio 100% Dart puro (sin Flutter ni Riverpod):
+  - `Money` (**Value Object** en céntimos enteros PEN).
+  - `Result<T>` (`Success` / `Failure` — **Result/Either Pattern**).
+  - `PlanQuotaPolicy` (**Specification/Policy Pattern** para cuotas Free/Pro).
+  - `RoleAuthorizationPolicy` (**RBAC Policy Pattern** Owner vs Operator).
+  - `DomainEventBus` (**Observer Pattern** desacoplado entre módulos).
+- `lib/core/config/`, `core/theme/`, `core/routing/`, `core/errors/`, `lib/shared/`: configuración pública, tema Material 3 claro/oscuro, `GoRouter` con `refreshListenable`, errores tipados y widgets accesibles.
+- `lib/features/<modulo>/` (cada módulo encapsula hasta 4 capas estrictas):
+  - `domain/`: entidades inmutables, eventos de dominio, máquinas de estado (`OrderStateMachine`, `PaymentStateMachine`) y **puertos** (`*Repository`, `*Gateway`). **Prohibido importar Flutter, Riverpod, UI o infraestructura.**
+  - `application/`: casos de uso (`*UseCase` — **Command / Read Model Facade**) y controladores Riverpod (`*Controller`). Depende únicamente de `domain/` y del Composition Root.
+  - `infrastructure/`: adaptadores concretos (`Fake*Repository`, `Fake*Gateway`, y en Fases 2–8 `Supabase*`, `Culqi*`, `WhatsApp*`, `GooglePlay*`). **Nunca importada desde `presentation/` ni `application/`.**
+  - `presentation/`: pantallas y widgets puros que consumen `application/` y `domain/`.
 
 ## 3. Separación de modos de integración
 

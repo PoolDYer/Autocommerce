@@ -1,13 +1,37 @@
-import 'package:autocommerce/features/catalog/data/fake_catalog_repository.dart';
-import 'package:autocommerce/features/orders/data/fake_order_repository.dart';
+import 'package:autocommerce/app/di/app_module_providers.dart';
+import 'package:autocommerce/core/domain/domain_event.dart';
+import 'package:autocommerce/core/domain/plan_quota_policy.dart';
+import 'package:autocommerce/core/errors/app_error.dart';
+import 'package:autocommerce/features/billing/domain/billing_models.dart';
+import 'package:autocommerce/features/catalog/application/catalog_controller.dart';
+import 'package:autocommerce/features/orders/application/orders_controller.dart';
+import 'package:autocommerce/features/orders/domain/order_events.dart';
 import 'package:autocommerce/features/orders/domain/order_models.dart';
 import 'package:autocommerce/features/payments/domain/payment_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+final class _ProPlanBillingGatewayStub implements BillingGateway {
+  const _ProPlanBillingGatewayStub();
+
+  @override
+  BillingSnapshot loadCurrentSnapshot() => const BillingSnapshot(
+    activeTier: PlanTier.proMonthly,
+    usedMonthlyAutoReplies: 40,
+    usedMonthlyOrders: 20,
+    resetDateLabel: '1 de cada mes',
+    isSimulated: true,
+  );
+
+  @override
+  List<PlanQuotaPolicy> listAvailablePlans() => [
+    PlanQuotaPolicy.forTier(PlanTier.proMonthly),
+  ];
+}
+
 void main() {
   group('OrderState machine & OrdersController', () {
-    test('calculates integer totals from price snapshots', () {
+    test('calculates integer totals from price snapshots via Money VO', () {
       const order = OrderRecord(
         id: 'test-1',
         code: 'PED-001',
@@ -38,37 +62,55 @@ void main() {
       );
 
       expect(order.totalMinor, 4800);
+      expect(order.totalMoney.format(), 'S/ 48.00');
     });
 
-    test('rejects invalid state transitions and allows valid ones', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+    test(
+      'rejects invalid state transitions and publishes domain event on valid one',
+      () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
 
-      final controller = container.read(ordersProvider.notifier);
+        final published = <DomainEvent>[];
+        final sub = container
+            .read(domainEventBusProvider)
+            .stream
+            .listen(published.add);
+        addTearDown(sub.cancel);
 
-      // ord-01 inicia en awaitingPayment: no puede saltar directamente a fulfilled.
-      expect(
-        controller.transitionOrder('ord-01', OrderState.fulfilled),
-        isFalse,
-      );
-      // Sí puede pasar a paid.
-      expect(controller.transitionOrder('ord-01', OrderState.paid), isTrue);
+        final controller = container.read(ordersProvider.notifier);
 
-      final updated = container
-          .read(ordersProvider)
-          .firstWhere((o) => o.id == 'ord-01');
-      expect(updated.state, OrderState.paid);
-    });
+        // ord-01 inicia en awaitingPayment: no puede saltar directamente a fulfilled.
+        final invalid = controller.transitionOrder(
+          'ord-01',
+          OrderState.fulfilled,
+        );
+        expect(invalid.isFailure, isTrue);
+        expect(invalid.errorOrNull, isA<InvalidStateTransitionError>());
+
+        // Sí puede pasar a paid.
+        final valid = controller.transitionOrder('ord-01', OrderState.paid);
+        expect(valid.isSuccess, isTrue);
+
+        await Future<void>.delayed(Duration.zero);
+        expect(published.whereType<OrderTransitionedEvent>().length, 1);
+
+        final updated = container
+            .read(ordersProvider)
+            .firstWhere((o) => o.id == 'ord-01');
+        expect(updated.state, OrderState.paid);
+      },
+    );
 
     test('manual reconciliation stays distinct from provider verification', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final ok = container
+      final outcome = container
           .read(ordersProvider.notifier)
           .reconcileManually('ord-02', 'Confirmado en caja DEMO');
 
-      expect(ok, isTrue);
+      expect(outcome.isSuccess, isTrue);
 
       final updated = container
           .read(ordersProvider)
@@ -86,14 +128,17 @@ void main() {
 
         final controller = container.read(ordersProvider.notifier);
 
-        // Motivo vacío rechazado.
-        expect(controller.reconcileManually('ord-02', '   '), isFalse);
+        final emptyReason = controller.reconcileManually('ord-02', '   ');
+        expect(emptyReason.isFailure, isTrue);
+        expect(emptyReason.errorOrNull, isA<ValidationAppError>());
 
         // ord-03 ya está en PaymentState.verified: no puede sobreescribirse manualmente.
-        expect(
-          controller.reconcileManually('ord-03', 'Intento inválido'),
-          isFalse,
+        final alreadyVerified = controller.reconcileManually(
+          'ord-03',
+          'Intento inválido',
         );
+        expect(alreadyVerified.isFailure, isTrue);
+        expect(alreadyVerified.errorOrNull, isA<InvalidStateTransitionError>());
 
         final verifiedOrder = container
             .read(ordersProvider)
@@ -103,56 +148,80 @@ void main() {
     );
   });
 
-  group('CatalogController limits & validation', () {
+  group('CatalogController limits, validation & OCP port swapping', () {
     test('enforces Free plan 20 active products limit and validates inputs', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
       final controller = container.read(catalogProvider.notifier);
 
-      // Entradas inválidas rechazadas.
       expect(
-        controller.addDemoProduct(
-          name: '   ',
-          priceMinor: 1000,
-          categoryId: 'cat-burgers',
-        ),
-        isFalse,
+        controller
+            .addDemoProduct(
+              name: '   ',
+              priceMinor: 1000,
+              categoryId: 'cat-burgers',
+            )
+            .errorOrNull,
+        isA<ValidationAppError>(),
       );
       expect(
-        controller.addDemoProduct(
-          name: 'Producto negativo',
-          priceMinor: -100,
-          categoryId: 'cat-burgers',
-        ),
-        isFalse,
+        controller
+            .addDemoProduct(
+              name: 'Producto negativo',
+              priceMinor: -100,
+              categoryId: 'cat-burgers',
+            )
+            .errorOrNull,
+        isA<ValidationAppError>(),
       );
 
-      // Llenar hasta 20 activos (inicia con 4 activos).
-      while (container.read(catalogProvider).activeProductCount <
-          CatalogController.freePlanMaxActiveProducts) {
+      while (container.read(catalogProvider).activeProductCount < 20) {
         expect(
-          controller.addDemoProduct(
-            name: 'Producto extra',
-            priceMinor: 1500,
-            categoryId: 'cat-burgers',
-          ),
+          controller
+              .addDemoProduct(
+                name: 'Producto extra',
+                priceMinor: 1500,
+                categoryId: 'cat-burgers',
+              )
+              .isSuccess,
           isTrue,
         );
       }
 
       // El producto activo #21 debe ser bloqueado por cuota Free.
       expect(
-        controller.addDemoProduct(
-          name: 'Excede cuota Free',
-          priceMinor: 1500,
-          categoryId: 'cat-burgers',
-        ),
-        isFalse,
+        controller
+            .addDemoProduct(
+              name: 'Excede cuota Free',
+              priceMinor: 1500,
+              categoryId: 'cat-burgers',
+            )
+            .errorOrNull,
+        isA<PlanLimitAppError>(),
       );
 
       // Reactivar un producto agotado (prod-04) cuando ya hay 20 activos también se bloquea.
-      expect(controller.toggleAvailability('prod-04'), isFalse);
+      expect(
+        controller.toggleAvailability('prod-04').errorOrNull,
+        isA<PlanLimitAppError>(),
+      );
     });
+
+    test(
+      'swapping BillingGateway port to Pro lifts catalog quota without code changes (OCP/DIP)',
+      () {
+        final container = ProviderContainer(
+          overrides: [
+            billingGatewayProvider.overrideWithValue(
+              const _ProPlanBillingGatewayStub(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        expect(container.read(catalogProvider).maxActiveProducts, 200);
+      },
+    );
   });
 }

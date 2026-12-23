@@ -1,9 +1,10 @@
-import 'package:flutter/foundation.dart';
+import 'package:animations/animations.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/app_shell.dart';
-import '../../features/auth/data/fake_auth_repository.dart';
+import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/automation/presentation/automation_screen.dart';
 import '../../features/billing/presentation/billing_screen.dart';
@@ -24,6 +25,30 @@ import 'app_routes.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
   void notify() => notifyListeners();
+}
+
+/// Transición Material Motion SharedAxis horizontal para pantallas de detalle.
+CustomTransitionPage<void> _sharedAxisPage({
+  required LocalKey key,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: key,
+    transitionDuration: const Duration(milliseconds: 280),
+    reverseTransitionDuration: const Duration(milliseconds: 220),
+    child: child,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        return child;
+      }
+      return SharedAxisTransition(
+        animation: animation,
+        secondaryAnimation: secondaryAnimation,
+        transitionType: SharedAxisTransitionType.horizontal,
+        child: child,
+      );
+    },
+  );
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -47,11 +72,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: AppRoutes.auth,
-        builder: (context, state) => const AuthScreen(),
+        pageBuilder: (context, state) =>
+            _sharedAxisPage(key: state.pageKey, child: const AuthScreen()),
       ),
       GoRoute(
         path: AppRoutes.onboarding,
-        builder: (context, state) => const OnboardingScreen(),
+        pageBuilder: (context, state) => _sharedAxisPage(
+          key: state.pageKey,
+          child: const OnboardingScreen(),
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -102,41 +131,62 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/conversaciones/:id',
-        builder: (context, state) =>
-            ConversationDetailScreen(threadId: state.pathParameters['id']!),
+        pageBuilder: (context, state) => _sharedAxisPage(
+          key: state.pageKey,
+          child: ConversationDetailScreen(
+            threadId: state.pathParameters['id']!,
+          ),
+        ),
       ),
       GoRoute(
         path: '/pedidos/:id',
-        builder: (context, state) =>
-            OrderDetailScreen(orderId: state.pathParameters['id']!),
+        pageBuilder: (context, state) => _sharedAxisPage(
+          key: state.pageKey,
+          child: OrderDetailScreen(orderId: state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: AppRoutes.businessConfig,
-        builder: (context, state) => const BusinessConfigScreen(),
+        pageBuilder: (context, state) => _sharedAxisPage(
+          key: state.pageKey,
+          child: const BusinessConfigScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.integrations,
-        builder: (context, state) => const IntegrationsScreen(),
+        pageBuilder: (context, state) => _sharedAxisPage(
+          key: state.pageKey,
+          child: const IntegrationsScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.automation,
-        builder: (context, state) => const AutomationScreen(),
+        pageBuilder: (context, state) => _sharedAxisPage(
+          key: state.pageKey,
+          child: const AutomationScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.billing,
-        builder: (context, state) => const BillingScreen(),
+        pageBuilder: (context, state) =>
+            _sharedAxisPage(key: state.pageKey, child: const BillingScreen()),
       ),
       GoRoute(
         path: AppRoutes.accountSecurity,
-        builder: (context, state) => const AccountSecurityScreen(),
+        pageBuilder: (context, state) => _sharedAxisPage(
+          key: state.pageKey,
+          child: const AccountSecurityScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.reports,
-        builder: (context, state) => const ReportsScreen(),
+        pageBuilder: (context, state) =>
+            _sharedAxisPage(key: state.pageKey, child: const ReportsScreen()),
       ),
       GoRoute(
         path: AppRoutes.help,
-        builder: (context, state) => const HelpScreen(),
+        pageBuilder: (context, state) =>
+            _sharedAxisPage(key: state.pageKey, child: const HelpScreen()),
       ),
     ],
   );

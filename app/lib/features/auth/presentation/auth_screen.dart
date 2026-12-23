@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
-import '../data/fake_auth_repository.dart';
+import '../application/auth_controller.dart';
 import '../domain/auth_session.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -35,7 +38,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Bienvenido a AutoCommerce')),
@@ -43,30 +46,85 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const StatusBadge(
-              label: 'Fase 1 · Entorno DEMO local sin credenciales reales',
-              icon: Icons.verified_user_outlined,
-              tone: BadgeTone.info,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Automatiza atención, pedidos y cobros sin cambiar tu canal de ventas.',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Mercado inicial: Ayacucho, Perú · Moneda PEN · Horario America/Lima. '
-              'La autenticación real con Supabase Auth se integra en Fase 2.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            MotionEntrance(
+              index: 0,
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: isDark
+                      ? AppColors.darkHeroGradient
+                      : AppColors.heroGradient,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: const Color(0x24FFFFFF),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            LucideIcons.store,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'AutoCommerce SaaS',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Ayacucho, Perú · PEN · America/Lima',
+                                style: TextStyle(
+                                  color: Color(0xFFCBD5E1),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Automatiza atención, pedidos y cobros sin cambiar tu canal de ventas.',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        height: 1.25,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const StatusBadge(
+                      label: 'Entorno DEMO local · Sin credenciales reales',
+                      icon: LucideIcons.shieldCheck,
+                      tone: BadgeTone.info,
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 20),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+            MotionEntrance(
+              index: 1,
+              child: TactileCard(
+                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -74,22 +132,27 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       segments: const [
                         ButtonSegment(
                           value: false,
+                          icon: Icon(LucideIcons.logIn, size: 16),
                           label: Text('Iniciar sesión'),
                         ),
-                        ButtonSegment(value: true, label: Text('Crear cuenta')),
+                        ButtonSegment(
+                          value: true,
+                          icon: Icon(LucideIcons.userPlus, size: 16),
+                          label: Text('Crear cuenta'),
+                        ),
                       ],
                       selected: {_isRegisterMode},
                       onSelectionChanged: (selection) {
                         setState(() => _isRegisterMode = selection.first);
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     TextField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Correo electrónico',
-                        prefixIcon: Icon(Icons.mail_outline),
+                        prefixIcon: Icon(LucideIcons.mail, size: 18),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -98,13 +161,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       obscureText: true,
                       decoration: const InputDecoration(
                         labelText: 'Contraseña',
-                        prefixIcon: Icon(Icons.lock_outline),
+                        prefixIcon: Icon(LucideIcons.lock, size: 18),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     FilledButton.icon(
                       onPressed: () => _enterDemo(UserRole.owner),
-                      icon: const Icon(Icons.storefront_outlined),
+                      icon: const Icon(LucideIcons.store, size: 18),
                       label: Text(
                         _isRegisterMode
                             ? 'Continuar registro DEMO (Propietario)'
@@ -114,7 +177,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       onPressed: () => _enterDemo(UserRole.operator),
-                      icon: const Icon(Icons.support_agent_outlined),
+                      icon: const Icon(LucideIcons.headset, size: 18),
                       label: const Text('Explorar como Operador (DEMO)'),
                     ),
                     const SizedBox(height: 8),

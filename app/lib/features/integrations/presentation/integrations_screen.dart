@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/widgets/app_widgets.dart';
-import '../../auth/data/fake_auth_repository.dart';
+import '../../auth/application/auth_controller.dart';
+import '../application/integrations_providers.dart';
+import '../domain/integration_models.dart';
 
 class IntegrationsScreen extends ConsumerWidget {
   const IntegrationsScreen({super.key});
@@ -24,84 +26,60 @@ class IntegrationsScreen extends ConsumerWidget {
       );
     }
 
+    final integrations = ref.watch(integrationsProvider);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Integraciones')),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: const [
-          StatusBadge(
+        children: [
+          const StatusBadge(
             label: 'Separación estricta: Mock · Sandbox · Producción',
             icon: Icons.security_outlined,
             tone: BadgeTone.info,
           ),
-          SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.chat_outlined),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'WhatsApp Business Platform (Cloud API)',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+          const SizedBox(height: 16),
+          for (final item in integrations) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          item.id == 'whatsapp'
+                              ? Icons.chat_outlined
+                              : Icons.account_balance_wallet_outlined,
                         ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 10),
-                  StatusBadge(
-                    label: 'Fase 1: Simulador local · Fase 5: Número de prueba',
-                    icon: Icons.science_outlined,
-                    tone: BadgeTone.warning,
-                  ),
-                  SizedBox(height: 10),
-                  Text(
-                    'Los tokens de Meta jamás se almacenan en la app Android; '
-                    'residen exclusivamente en secretos del servidor.',
-                  ),
-                ],
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            item.title,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    StatusBadge(
+                      label: item.statusLabel,
+                      icon: item.mode == IntegrationMode.mock
+                          ? Icons.science_outlined
+                          : Icons.hourglass_empty_outlined,
+                      tone: item.isConnected
+                          ? BadgeTone.warning
+                          : BadgeTone.neutral,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(item.securityNote),
+                  ],
+                ),
               ),
             ),
-          ),
-          SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.account_balance_wallet_outlined),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Proveedor de pagos del comercio (Culqi Sandbox)',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 10),
-                  StatusBadge(
-                    label: 'Fase 6: Integración sandbox pendiente',
-                    icon: Icons.hourglass_empty_outlined,
-                    tone: BadgeTone.neutral,
-                  ),
-                  SizedBox(height: 10),
-                  Text(
-                    'Cada comercio debe ser titular de su propia cuenta habilitada. '
-                    'La plataforma nunca recauda dinero de terceros en una cuenta propia.',
-                  ),
-                ],
-              ),
-            ),
-          ),
+            const SizedBox(height: 12),
+          ],
         ],
       ),
     );

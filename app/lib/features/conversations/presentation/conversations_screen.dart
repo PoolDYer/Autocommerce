@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/routing/app_routes.dart';
+import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
-import '../data/fake_conversation_repository.dart';
+import '../application/conversations_controller.dart';
 import '../domain/conversation_models.dart';
 
 class ConversationsScreen extends ConsumerStatefulWidget {
@@ -38,17 +40,17 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: TextField(
               onChanged: (value) => setState(() => _searchQuery = value),
               decoration: const InputDecoration(
                 hintText: 'Buscar por cliente o mensaje...',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: Icon(LucideIcons.search, size: 18),
               ),
             ),
           ),
           SizedBox(
-            height: 52,
+            height: 54,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -94,9 +96,9 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                         'Cambia el filtro o espera nuevas consultas en la bandeja.',
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final thread = filtered[index];
                       final (
@@ -104,88 +106,117 @@ class _ConversationsScreenState extends ConsumerState<ConversationsScreen> {
                         BadgeTone tone,
                       ) = switch (thread.state) {
                         ConversationState.botActive => (
-                          Icons.smart_toy_outlined,
+                          LucideIcons.bot,
                           BadgeTone.info,
                         ),
                         ConversationState.humanHandoff => (
-                          Icons.support_agent_outlined,
+                          LucideIcons.headset,
                           BadgeTone.warning,
                         ),
                         ConversationState.closed => (
-                          Icons.check_circle_outline,
+                          LucideIcons.circleCheck,
                           BadgeTone.neutral,
                         ),
                       };
 
-                      return Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
+                      return MotionEntrance(
+                        index: index,
+                        child: TactileCard(
                           onTap: () => context.push(
                             AppRoutes.conversationDetail(thread.id),
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              InitialsAvatar(
+                                name: thread.customerName,
+                                radius: 22,
+                                tone: tone,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(
-                                      child: Text(
-                                        thread.customerName,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            thread.customerName,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          thread.lastActivityLabel,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall
+                                              ?.copyWith(
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurfaceVariant,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                        if (thread.unreadCount > 0) ...[
+                                          const SizedBox(width: 6),
+                                          Badge(
+                                            label: Text(
+                                              '${thread.unreadCount}',
                                             ),
-                                      ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
+                                    const SizedBox(height: 4),
                                     Text(
-                                      thread.lastActivityLabel,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
+                                      thread.lastMessagePreview,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                          ),
                                     ),
-                                    if (thread.unreadCount > 0) ...[
-                                      const SizedBox(width: 8),
-                                      Badge(
-                                        label: Text('${thread.unreadCount}'),
-                                      ),
-                                    ],
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: StatusBadge(
+                                            label: thread.state.displayLabel,
+                                            icon: icon,
+                                            tone: tone,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          thread.maskedContact,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelSmall
+                                              ?.copyWith(
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  thread.lastMessagePreview,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodyMedium
-                                      ?.copyWith(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                      ),
-                                ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    StatusBadge(
-                                      label: thread.state.displayLabel,
-                                      icon: icon,
-                                      tone: tone,
-                                    ),
-                                    const Spacer(),
-                                    Text(
-                                      thread.maskedContact,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       );

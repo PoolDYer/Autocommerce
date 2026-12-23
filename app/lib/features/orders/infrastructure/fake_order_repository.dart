@@ -1,9 +1,8 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../payments/domain/payment_models.dart';
 import '../domain/order_models.dart';
 
-class FakeOrderRepository implements OrderRepository {
+/// Adaptador Fake en memoria para Fase 1 y pruebas automatizadas.
+final class FakeOrderRepository implements OrderRepository {
   const FakeOrderRepository();
 
   @override
@@ -84,63 +83,3 @@ class FakeOrderRepository implements OrderRepository {
     ),
   ];
 }
-
-final orderRepositoryProvider = Provider<OrderRepository>((ref) {
-  return const FakeOrderRepository();
-});
-
-class OrdersController extends Notifier<List<OrderRecord>> {
-  @override
-  List<OrderRecord> build() {
-    return ref.read(orderRepositoryProvider).loadOrders();
-  }
-
-  bool transitionOrder(String orderId, OrderState nextState) {
-    var transitioned = false;
-    state = [
-      for (final order in state)
-        if (order.id == orderId &&
-            order.state.allowedNextStates.contains(nextState))
-          (() {
-            transitioned = true;
-            return order.copyWith(state: nextState, updatedAtLabel: 'Ahora');
-          })()
-        else
-          order,
-    ];
-    return transitioned;
-  }
-
-  bool reconcileManually(String orderId, String reason) {
-    final trimmedReason = reason.trim();
-    if (trimmedReason.isEmpty) {
-      return false;
-    }
-
-    var reconciled = false;
-    state = [
-      for (final order in state)
-        if (order.id == orderId &&
-            order.payment.state.allowedNextStates.contains(
-              PaymentState.reconciledManually,
-            ))
-          (() {
-            reconciled = true;
-            return order.copyWith(
-              payment: order.payment.copyWith(
-                state: PaymentState.reconciledManually,
-                reconciliationNote: trimmedReason,
-              ),
-              updatedAtLabel: 'Ahora',
-            );
-          })()
-        else
-          order,
-    ];
-    return reconciled;
-  }
-}
-
-final ordersProvider = NotifierProvider<OrdersController, List<OrderRecord>>(
-  OrdersController.new,
-);

@@ -1,8 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import '../../../core/domain/result.dart';
+import '../../../core/errors/app_error.dart';
+import '../domain/channel_gateway.dart';
 import '../domain/conversation_models.dart';
 
-class FakeConversationRepository implements ConversationRepository {
+/// Adaptador Fake de conversaciones en memoria (Fase 1 / pruebas).
+final class FakeConversationRepository implements ConversationRepository {
   const FakeConversationRepository();
 
   @override
@@ -100,61 +102,28 @@ class FakeConversationRepository implements ConversationRepository {
   ];
 }
 
-final conversationRepositoryProvider = Provider<ConversationRepository>((ref) {
-  return const FakeConversationRepository();
-});
+/// Adaptador simulado de mensajería para Fase 1/4 sin envíos reales.
+final class FakeWhatsAppChannelGateway implements ChannelGateway {
+  const FakeWhatsAppChannelGateway();
 
-class ConversationsController extends Notifier<List<ConversationThread>> {
   @override
-  List<ConversationThread> build() {
-    return ref.read(conversationRepositoryProvider).loadThreads();
-  }
+  String get providerName => 'WhatsApp Simulador DEMO';
 
-  void toggleAutomation(String threadId) {
-    state = [
-      for (final thread in state)
-        if (thread.id == threadId)
-          thread.copyWith(
-            state: thread.state == ConversationState.botActive
-                ? ConversationState.humanHandoff
-                : ConversationState.botActive,
-          )
-        else
-          thread,
-    ];
-  }
+  @override
+  bool get isSimulated => true;
 
-  void sendManualReply(String threadId, String body) {
+  @override
+  Result<String> sendReply({
+    required String businessId,
+    required String threadId,
+    required String body,
+  }) {
     final trimmed = body.trim();
     if (trimmed.isEmpty) {
-      return;
+      return const Failure(
+        ValidationAppError('El mensaje no puede estar vacío.'),
+      );
     }
-
-    state = [
-      for (final thread in state)
-        if (thread.id == threadId)
-          thread.copyWith(
-            state: ConversationState.humanHandoff,
-            unreadCount: 0,
-            lastMessagePreview: trimmed,
-            lastActivityLabel: 'Ahora',
-            messages: [
-              ...thread.messages,
-              ChatMessage(
-                id: 'msg-${thread.messages.length + 1}',
-                direction: MessageDirection.outboundOperator,
-                body: trimmed,
-                timeLabel: 'Ahora',
-              ),
-            ],
-          )
-        else
-          thread,
-    ];
+    return Success('fake-msg-${threadId}_${trimmed.length}');
   }
 }
-
-final conversationsProvider =
-    NotifierProvider<ConversationsController, List<ConversationThread>>(
-      ConversationsController.new,
-    );

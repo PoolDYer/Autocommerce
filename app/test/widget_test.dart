@@ -1,5 +1,5 @@
 import 'package:autocommerce/app/app.dart';
-import 'package:autocommerce/features/auth/data/fake_auth_repository.dart';
+import 'package:autocommerce/features/auth/application/auth_controller.dart';
 import 'package:autocommerce/features/auth/domain/auth_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,11 +56,8 @@ void main() {
     await tester.tap(find.text('Negocio').last);
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('Planes y consumo'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.drag(find.byType(ListView), const Offset(0, -320));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Planes y consumo'));
     await tester.pumpAndSettle();
 

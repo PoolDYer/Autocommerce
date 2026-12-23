@@ -1,12 +1,6 @@
-enum UserRole {
-  owner,
-  operator;
+import '../../../core/domain/role_authorization_policy.dart';
 
-  String get displayLabel => switch (this) {
-    UserRole.owner => 'Propietario',
-    UserRole.operator => 'Operador',
-  };
-}
+export '../../../core/domain/role_authorization_policy.dart' show UserRole;
 
 class DemoSession {
   const DemoSession({
@@ -27,7 +21,9 @@ class DemoSession {
   final UserRole role;
   final bool onboardingCompleted;
 
-  bool get canManageBillingAndSecrets => role == UserRole.owner;
+  bool get canManageBillingAndSecrets =>
+      RoleAuthorizationPolicy.canManageBilling(role) &&
+      RoleAuthorizationPolicy.canManageIntegrations(role);
 
   DemoSession copyWith({
     String? businessName,
@@ -46,6 +42,7 @@ class DemoSession {
   }
 }
 
+/// Puerto de autenticación y sesión (DIP — sustituible por SupabaseAuthRepository en Fase 2).
 abstract interface class AuthRepository {
   DemoSession createDemoSession({UserRole role = UserRole.owner});
 }

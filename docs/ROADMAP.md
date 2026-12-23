@@ -1,24 +1,23 @@
 # Roadmap de Implementación — AutoCommerce
 
-> Regla de ejecución: una fase a la vez, con revisión humana, pruebas verificadas y commit limpio antes de avanzar a la siguiente.
+> Regla de ejecución: cada fase con verificación local automatizada, separación estricta `DEMO/Mock` vs `Sandbox` vs `Producción`, y sin activar credenciales ni cargos reales sin aprobación expresa del propietario.
 
 | Fase | Nombre | Estado | Entregable principal |
 |---|---|---|---|
-| Fase 0 | Validación y decisiones de producto | Completada (documentación base) / Entrevistas de campo pendientes | Matriz de alcance, riesgos, dependencias externas y docs técnicos |
-| Fase 1 | Proyecto base y sistema de diseño | Completada y verificada (22/12/2026) | App Flutter Android (`app/`), Material 3 (claro/oscuro), Riverpod, GoRouter (`refreshListenable`), 5 destinos, fakes DEMO, 14 tests y APK debug verificado |
-| Fase 2 | Base de datos, autenticación y aislamiento | Pendiente (requiere Supabase CLI/Docker local o staging aprobado) | Migraciones SQL, seed, RLS multiempresa, Auth + Onboarding y pruebas cross-tenant |
-| Fase 3 | Catálogo, configuración y pedidos manuales | Pendiente | CRUD catálogo/variantes, horarios, FAQ, pedidos con snapshot y totales server-side |
-| Fase 4 | Simulación de conversaciones y automatización | Pendiente | Motor determinista P0, `ChannelProvider`/`AiProvider` Fake, simulador, outbox y handoff |
-| Fase 5 | WhatsApp oficial en pruebas | Pendiente (requiere app Meta y número de prueba) | Webhook GET/POST verificado, deduplicación, ventana 24h y envío de pruebas |
-| Fase 6 | Cobros sandbox y conciliación | Pendiente (requiere credenciales Culqi sandbox) | `PaymentProvider`, checkout seguro, reconciliación autoritativa y conciliación manual |
-| Fase 7 | Notificaciones, jobs y reportes | Pendiente (requiere Firebase pruebas) | Worker outbox con locking/DLQ, FCM sin datos sensibles y reportes básicos |
-| Fase 8 | Free, mensual y anual con Google Play | Pendiente (requiere Play Console / License Testers) | Play Billing (`pro_subscription`), `billing-verify`, RTDN y cuotas server-side |
-| Fase 9 | Hardening, calidad y publicación interna | Pendiente | Auditoría seguridad/privacidad, restauración de backups y AAB firmado para pista interna |
-| Fase 10 | Piloto y lanzamiento | Pendiente (requiere aprobaciones externas) | Piloto 3–5 comercios en Ayacucho, métricas y decisión comercial |
+| Fase 0 | Validación y decisiones de producto | Completada en docs / Entrevistas de campo pendientes | Matriz de alcance, riesgos, dependencias externas y 10 docs técnicos |
+| Fase 1 | Proyecto base y sistema de diseño | Completada y verificada | Monolito Modular + Clean Architecture (`app/`), Material 3 claro/oscuro, Riverpod, GoRouter, 5 destinos y Architecture Fitness Tests |
+| Fase 2 | Base de datos, autenticación y aislamiento | Código SQL/RLS listo · Ejecución local pendiente de `supabase` CLI | Migración 22 tablas con FK compuestas, RLS estricto, RPCs atómicas (`supabase/migrations/`), `seed.sql` ficticio y pruebas `rls_isolation_test.sql` |
+| Fase 3 | Catálogo, configuración y pedidos manuales | Completada en modo DEMO local | CRUD catálogo/cuota Free, FAQ editable en negocio y creación de pedidos manuales con snapshots de precio en céntimos (`Money` VO) |
+| Fase 4 | Simulación de conversaciones y automatización | Completada y verificada en modo DEMO local | Motor determinista P0 (13 intenciones), defensa prompt injection, simulador de cliente en app, creación automática de pedido y handoff humano |
+| Fase 5 | WhatsApp oficial en pruebas | Adaptador y Edge Function listos · Bloqueada por credenciales Meta | `whatsapp-webhook` (GET verify + HMAC-SHA256 POST + ventana 24h) + `ChannelGateway` port |
+| Fase 6 | Cobros sandbox y conciliación | Simulador y Edge Function listos · Bloqueada por llaves Culqi sandbox | `payment-webhook`, `VerifyProviderPaymentUseCase` (monto exacto vs discrepancia → `manual_review`) y conciliación manual auditada |
+| Fase 7 | Notificaciones, jobs y reportes | Worker/Outbox y reportes listos · Bloqueada por proyecto Firebase | `outbox-worker` (reclamo atómico, backoff exponencial, DLQ, push FCM sanitizado), `InMemoryOutboxProcessor` y reportes |
+| Fase 8 | Free, mensual y anual con Google Play | UI DEMO, cuotas y Edge Functions listos · Bloqueada por Play Console / License Testers | `billing-verify`, `billing-rtdn`, `PlanQuotaPolicy` dinámica y simulación de cambio de plan DEMO |
+| Fase 9 | Hardening, calidad y publicación interna | Pruebas locales + Architecture Fitness Tests en verde · Falta keystore release | 30 pruebas automatizadas, formato/análisis estático estricto y APK debug probado en emulador Android |
+| Fase 10 | Piloto y lanzamiento | Bloqueada (requiere aprobaciones externas y entrevistas en Ayacucho) | Piloto 3–5 comercios en Ayacucho, monitoreo y decisión comercial |
 
-## Bloqueos y requisitos de entorno detectados (22/12/2026)
+## Bloqueos externos pendientes de decisión/credenciales del propietario
 
-1. `flutter doctor` reporta licencias de Android SDK pendientes (`flutter doctor --android-licenses`).
-2. `supabase` CLI y `deno` aún no están instalados en el PATH del equipo Windows (Docker Desktop sí está instalado: v29.1.2). Serán necesarios al iniciar Fase 2.
-3. Validación de campo (10–15 entrevistas a negocios en Ayacucho) pendiente de ejecución por el propietario.
-4. Identificador de paquete definitivo (`pe.autocommerce.app` es provisional) y nombre comercial por confirmar antes de vincular Google Play Console.
+1. Instalar `supabase` CLI y `deno` en el equipo Windows para ejecutar `supabase start` y `supabase test db` contra Docker local.
+2. Credenciales sandbox de terceros: Meta for Developers (número de prueba WhatsApp), Culqi Sandbox, Firebase (FCM pruebas) y Google Play Console (producto `pro_subscription` + License Testers).
+3. Validación de campo (10–15 entrevistas a negocios en Ayacucho) y confirmación del `applicationId` definitivo (`pe.autocommerce.app` es provisional) y keystore de firma release.

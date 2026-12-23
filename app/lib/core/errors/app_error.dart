@@ -34,6 +34,22 @@ final class ValidationAppError extends AppError {
   const ValidationAppError(super.userMessage) : super(code: 'validation_error');
 }
 
+final class InvalidStateTransitionError extends AppError {
+  const InvalidStateTransitionError(super.userMessage)
+    : super(code: 'invalid_state_transition');
+}
+
+final class UnauthorizedRoleError extends AppError {
+  const UnauthorizedRoleError([
+    super.userMessage =
+        'No tienes permisos suficientes para realizar esta operación.',
+  ]) : super(code: 'unauthorized_role');
+}
+
+final class NotFoundAppError extends AppError {
+  const NotFoundAppError(super.userMessage) : super(code: 'not_found');
+}
+
 final class UnexpectedAppError extends AppError {
   const UnexpectedAppError([
     super.userMessage =

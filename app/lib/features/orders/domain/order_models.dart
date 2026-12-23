@@ -1,4 +1,4 @@
-import '../../../core/errors/money_formatter.dart';
+import '../../../core/domain/money.dart';
 import '../../payments/domain/payment_models.dart';
 
 /// Estados permitidos del pedido (Sección 11.4).
@@ -52,10 +52,11 @@ class OrderItem {
   final int unitPriceMinor;
   final int quantity;
 
-  int get subtotalMinor => MoneyFormatter.lineSubtotalMinor(
-    unitPriceMinor: unitPriceMinor,
-    quantity: quantity,
-  );
+  Money get unitPrice => Money.pen(unitPriceMinor);
+
+  Money get subtotal => unitPrice.multiplyByQuantity(quantity);
+
+  int get subtotalMinor => subtotal.minorUnits;
 }
 
 class OrderRecord {
@@ -68,9 +69,11 @@ class OrderRecord {
     required this.items,
     required this.payment,
     required this.updatedAtLabel,
+    this.businessId = 'biz-ayacucho-demo-01',
   });
 
   final String id;
+  final String businessId;
   final String code;
   final String customerName;
   final String fulfillmentType;
@@ -79,8 +82,11 @@ class OrderRecord {
   final PaymentSummary payment;
   final String updatedAtLabel;
 
-  /// Total calculado únicamente sobre enteros en céntimos.
-  int get totalMinor => items.fold<int>(0, (sum, i) => sum + i.subtotalMinor);
+  /// Total calculado únicamente sobre enteros en céntimos mediante [Money].
+  Money get totalMoney =>
+      items.fold<Money>(Money.zeroPen, (sum, i) => sum + i.subtotal);
+
+  int get totalMinor => totalMoney.minorUnits;
 
   OrderRecord copyWith({
     OrderState? state,
@@ -89,6 +95,7 @@ class OrderRecord {
   }) {
     return OrderRecord(
       id: id,
+      businessId: businessId,
       code: code,
       customerName: customerName,
       fulfillmentType: fulfillmentType,
@@ -100,6 +107,7 @@ class OrderRecord {
   }
 }
 
+/// Puerto de pedidos (DIP — sustituible por SupabaseOrderRepository en Fase 3).
 abstract interface class OrderRepository {
   List<OrderRecord> loadOrders();
 }

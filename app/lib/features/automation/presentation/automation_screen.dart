@@ -1,21 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../shared/widgets/app_widgets.dart';
+import '../application/automation_controller.dart';
 
-class AutomationScreen extends StatefulWidget {
+class AutomationScreen extends ConsumerWidget {
   const AutomationScreen({super.key});
 
   @override
-  State<AutomationScreen> createState() => _AutomationScreenState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final config = ref.watch(automationConfigProvider);
 
-class _AutomationScreenState extends State<AutomationScreen> {
-  bool _enabled = true;
-  bool _onlyDuringBusinessHours = true;
-  final bool _handoffOnPaymentEvidence = true;
-
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Automatización')),
       body: ListView(
@@ -35,8 +30,10 @@ class _AutomationScreenState extends State<AutomationScreen> {
                   subtitle: const Text(
                     'Responde consultas usando exclusivamente catálogo, horarios y FAQ del negocio.',
                   ),
-                  value: _enabled,
-                  onChanged: (value) => setState(() => _enabled = value),
+                  value: config.enabled,
+                  onChanged: (value) => ref
+                      .read(automationConfigProvider.notifier)
+                      .setEnabled(value),
                 ),
                 const Divider(),
                 SwitchListTile(
@@ -44,9 +41,10 @@ class _AutomationScreenState extends State<AutomationScreen> {
                   subtitle: const Text(
                     'Informa horario de atención fuera de turno sin prometer entregas inmediatas.',
                   ),
-                  value: _onlyDuringBusinessHours,
-                  onChanged: (value) =>
-                      setState(() => _onlyDuringBusinessHours = value),
+                  value: config.onlyDuringBusinessHours,
+                  onChanged: (value) => ref
+                      .read(automationConfigProvider.notifier)
+                      .setOnlyDuringBusinessHours(value),
                 ),
                 const Divider(),
                 SwitchListTile(
@@ -54,7 +52,7 @@ class _AutomationScreenState extends State<AutomationScreen> {
                   subtitle: const Text(
                     'Obligatorio: el asistente nunca confirma pagos a partir de capturas o mensajes.',
                   ),
-                  value: _handoffOnPaymentEvidence,
+                  value: config.handoffOnPaymentEvidence,
                   onChanged: null,
                 ),
               ],
@@ -63,13 +61,10 @@ class _AutomationScreenState extends State<AutomationScreen> {
           const SizedBox(height: 16),
           const SectionHeader(title: 'Mensaje de bienvenida'),
           const SizedBox(height: 8),
-          const Card(
+          Card(
             child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                '¡Hola! Soy el asistente automático de Sabor Huamanga (DEMO). '
-                'Puedo informarte precios reales de nuestra carta, horarios o armar un pedido para tu confirmación.',
-              ),
+              padding: const EdgeInsets.all(16),
+              child: Text(config.welcomeMessage),
             ),
           ),
         ],
