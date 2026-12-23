@@ -1,0 +1,26 @@
+# Reglas del proyecto
+
+- Lee PLAN_MAESTRO_ANTIGRAVITY.md y los documentos técnicos antes de modificar código.
+- Usa Flutter/Dart, Riverpod, GoRouter, Supabase/Postgres/RLS y TypeScript para Edge Functions.
+- Trabaja una fase a la vez. Presenta plan de cambios y espera aprobación.
+- Antes de editar, identifica archivos, riesgos, migraciones y pruebas.
+- No cambies de arquitectura ni agregues dependencias sin explicar el motivo.
+- No escribas secretos, claves privadas o datos reales en código, prompts o commits.
+- Usa .env.example con valores ficticios; nunca muestres credenciales en logs.
+- Todos los recursos de negocio deben estar aislados por tenant y protegidos mediante RLS y validación backend.
+- Las operaciones sensibles se validan en servidor.
+- Usa enteros para importes monetarios, guarda snapshots de precios y valida estados.
+- No confirmes pagos con capturas ni confíes en el estado comunicado por el cliente.
+- No confíes en la IA para determinar precios, stock, permisos o pagos.
+- Valida firmas, identidad de proveedor, referencias e idempotencia de webhooks.
+- Usa integraciones oficiales. Prohibido automatizar WhatsApp Web o enviar spam.
+- Prueba primero con datos sintéticos, mocks y sandbox. No envíes mensajes ni cobres dinero real.
+- No hagas despliegues públicos, activaciones facturables, borrados o cambios a producción sin autorización expresa.
+- No ejecutes db reset sobre proyectos remotos ni bases reales.
+- Protege tokens de compra; verifica suscripciones con Google Play en backend.
+- Incluye estados vacíos, errores, carga y pérdida de conexión.
+- Escribe pruebas unitarias, de integración y de seguridad para cada módulo relevante.
+- Al terminar: ejecuta pruebas y análisis estático, muestra comandos y resultados reales.
+- Nunca afirmes que una prueba pasó si no fue ejecutada.
+- Actualiza docs/ROADMAP.md y docs/DECISIONS.md; registra los pendientes.
+- Detente ante un bloqueo que requiera credenciales, permisos o decisión del propietario.

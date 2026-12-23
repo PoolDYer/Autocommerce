@@ -1,0 +1,3 @@
+-- Seed ficticio para entorno local (Fase 2).
+-- Prohibido incluir datos personales reales, teléfonos reales o credenciales.
+-- Las tablas y datos de ejemplo se poblarán junto con las migraciones de la Fase 2.
