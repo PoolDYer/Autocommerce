@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/app_routes.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/product_photo.dart';
+import '../../../shared/widgets/sales_chart.dart';
+import '../../orders/application/orders_controller.dart';
 import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../settings/application/settings_providers.dart';
 import '../application/dashboard_providers.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -16,38 +20,38 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(authSessionProvider);
+    final config = ref.watch(appConfigProvider);
     final summary = ref.watch(dashboardSummaryProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final todaySoles = summary.verifiedSales.minorUnits / 100.0;
-
+    final orders = ref.watch(ordersProvider);
+    final dailySeries =
+        ref.watch(remoteSalesSeriesProvider(false)).value ?? const [];
+    final t = Theme.of(context);
+    final c = t.colorScheme;
+    final pending = summary.pendingHandoffsCount;
+    final name = session?.businessName ?? 'Inbly';
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 76,
         title: Row(
           children: [
-            InitialsAvatar(
-              name: session?.businessName ?? 'AutoCommerce',
-              radius: 18,
-              tone: BadgeTone.info,
-            ),
-            const SizedBox(width: 10),
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    session?.businessName ?? 'AutoCommerce',
+                    name.replaceFirst(RegExp(r' \(DEMO\)$'), ''),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                    ),
+                    style: t.textTheme.headlineSmall,
                   ),
+                  const SizedBox(height: 3),
                   Text(
-                    '${session?.role.displayLabel ?? 'Invitado'} · Ayacucho (America/Lima)',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    'Resumen operativo de hoy',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.textTheme.bodySmall?.copyWith(
+                      color: c.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -56,228 +60,78 @@ class DashboardScreen extends ConsumerWidget {
           ],
         ),
         actions: [
-          IconButton(
+          IconButton.filledTonal(
             tooltip: 'Reportes',
+            style: IconButton.styleFrom(
+              backgroundColor: c.surface,
+              foregroundColor: c.onSurface,
+            ),
             onPressed: () => context.push(AppRoutes.reports),
-            icon: const Icon(LucideIcons.chartColumn, size: 21),
+            icon: const Icon(LucideIcons.chartColumn, size: 20),
           ),
-          IconButton(
-            tooltip: 'Ayuda',
-            onPressed: () => context.push(AppRoutes.help),
-            icon: const Icon(LucideIcons.circleHelp, size: 21),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: IconButton(
+              tooltip: 'Cuenta y seguridad',
+              onPressed: () => context.push(AppRoutes.accountSecurity),
+              padding: EdgeInsets.zero,
+              icon: InitialsAvatar(
+                name: session?.displayName ?? name,
+                radius: 20,
+              ),
+            ),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        cacheExtent: 480,
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
-          // Executive Hero Card
           MotionEntrance(
-            index: 0,
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: isDark
-                    ? AppColors.darkHeroGradient
-                    : AppColors.heroGradient,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: isDark
-                    ? const []
-                    : const [
-                        BoxShadow(
-                          color: Color(0x2B0F3D6E),
-                          blurRadius: 24,
-                          offset: Offset(0, 12),
-                        ),
-                      ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0x24FFFFFF),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.shieldCheck,
-                              size: 14,
-                              color: Color(0xFF6EE7B7),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Plan ${summary.planDisplayLabel} · '
-                              '${summary.usedMonthlyAutoReplies}/${summary.maxMonthlyAutoReplies} resp.',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Spacer(),
-                      const Icon(
-                        LucideIcons.sparkles,
-                        size: 18,
-                        color: Color(0xFF93C5FD),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Ventas verificadas de hoy',
-                    style: TextStyle(
-                      color: Color(0xFFCBD5E1),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 260),
-                    child: Text(
-                      summary.verifiedSales.format(),
-                      key: ValueKey(summary.verifiedSales.minorUnits),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -1.0,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _HeroPill(
-                        icon: LucideIcons.messageSquare,
-                        label: 'WhatsApp: Simulador DEMO',
-                      ),
-                      _HeroPill(
-                        icon: LucideIcons.wallet,
-                        label: 'Pagos: Sandbox',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => context.go(AppRoutes.conversations),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppColors.primaryDeep,
-                            minimumSize: const Size(0, 44),
-                          ),
-                          icon: const Icon(LucideIcons.messageSquare, size: 17),
-                          label: const Text('Bandeja'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => context.go(AppRoutes.orders),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Color(0x55FFFFFF)),
-                            minimumSize: const Size(0, 44),
-                          ),
-                          icon: const Icon(LucideIcons.receiptText, size: 17),
-                          label: const Text('Pedidos'),
-                        ),
-                      ),
-                    ],
-                  ),
+            child: RepaintBoundary(
+              child: SalesChart(
+                currentMinor: summary.verifiedSales.minorUnits,
+                useIllustrativeHistory: config.isDemoMode,
+                remoteSeries: [
+                  for (final p in dailySeries)
+                    (label: p.label, amountMinor: p.amountMinor),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 20),
-          const MotionEntrance(
-            index: 1,
-            child: SectionHeader(
-              title: 'Resumen operativo de hoy',
-              subtitle:
-                  'Indicadores sincronizados con pedidos y conversaciones',
-            ),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           MotionEntrance(
-            index: 2,
+            index: 1,
             child: LayoutBuilder(
-              builder: (context, constraints) {
-                final twoCols = constraints.maxWidth >= 340;
-                final itemWidth = twoCols
-                    ? (constraints.maxWidth - 12) / 2
-                    : constraints.maxWidth;
-
+              builder: (context, box) {
+                final width =
+                    box.maxWidth < 275 ||
+                        MediaQuery.textScalerOf(context).scale(14) > 20
+                    ? box.maxWidth
+                    : (box.maxWidth - 12) / 2;
                 return Wrap(
                   spacing: 12,
                   runSpacing: 12,
                   children: [
                     SizedBox(
-                      width: itemWidth,
-                      child: MetricCard(
-                        label: 'Ventas verificadas',
-                        value: summary.verifiedSales.format(),
-                        subtitle: 'Solo pagos confirmados',
-                        icon: LucideIcons.badgeCheck,
-                        tone: BadgeTone.success,
-                        onTap: () => context.push(AppRoutes.reports),
-                      ),
-                    ),
-                    SizedBox(
-                      width: itemWidth,
-                      child: MetricCard(
-                        label: 'Pedidos activos',
-                        value: '${summary.activeOrdersCount}',
-                        subtitle:
-                            '${summary.pendingPaymentsCount} con pago pendiente',
-                        icon: LucideIcons.receiptText,
-                        tone: BadgeTone.info,
+                      width: width,
+                      child: _Shortcut(
+                        title: 'Pedidos',
+                        value: summary.activeOrdersCount,
+                        detail: '${summary.pendingPaymentsCount} por cobrar',
+                        icon: LucideIcons.shoppingBag,
                         onTap: () => context.go(AppRoutes.orders),
                       ),
                     ),
                     SizedBox(
-                      width: itemWidth,
-                      child: MetricCard(
-                        label: 'Conversaciones',
-                        value: '${summary.conversationsCount}',
-                        subtitle: summary.pendingHandoffsCount == 1
-                            ? '1 requiere operador'
-                            : '${summary.pendingHandoffsCount} requieren operador',
+                      width: width,
+                      child: _Shortcut(
+                        title: 'Chats',
+                        value: summary.conversationsCount,
+                        detail: '$pending en espera',
                         icon: LucideIcons.messagesSquare,
-                        tone: summary.pendingHandoffsCount > 0
-                            ? BadgeTone.warning
-                            : BadgeTone.success,
+                        alternate: true,
                         onTap: () => context.go(AppRoutes.conversations),
-                      ),
-                    ),
-                    SizedBox(
-                      width: itemWidth,
-                      child: MetricCard(
-                        label: 'Cuota ${summary.planDisplayLabel}',
-                        value:
-                            '${summary.usedMonthlyAutoReplies} / ${summary.maxMonthlyAutoReplies}',
-                        subtitle: 'Respuestas automáticas',
-                        icon: LucideIcons.sparkles,
-                        tone: BadgeTone.neutral,
-                        onTap: () => context.push(AppRoutes.billing),
                       ),
                     ),
                   ],
@@ -285,174 +139,260 @@ class DashboardScreen extends ConsumerWidget {
               },
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
+          MotionEntrance(
+            index: 2,
+            child: SectionHeader(
+              title: 'Pedidos recientes',
+              action: TextButton(
+                onPressed: () => context.go(AppRoutes.orders),
+                child: const Text('Ver todos'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 3),
           MotionEntrance(
             index: 3,
-            child: ExecutiveRevenueChart(
-              dayLabels: const [
-                'Lun',
-                'Mar',
-                'Mié',
-                'Jue',
-                'Vie',
-                'Sáb',
-                'Hoy',
-              ],
-              dailyTotalsSoles: [
-                125,
-                168,
-                142,
-                210,
-                256,
-                312,
-                todaySoles < 40 ? 49 : todaySoles,
-              ],
+            child: Card(
+              child: Column(
+                children: [
+                  if (orders.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('Aún no hay pedidos'),
+                    ),
+                  for (final order in orders.take(3)) ...[
+                    if (order != orders.first)
+                      const Divider(indent: 78, endIndent: 16),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () =>
+                          context.push(AppRoutes.orderDetail(order.id)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
+                        child: Row(
+                          children: [
+                            Hero(
+                              tag: 'order-photo-${order.id}',
+                              child: ProductPhoto(
+                                id: order.items.firstOrNull?.productId,
+                                size: 50,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    order.customerName.replaceFirst(
+                                      RegExp(r' \(DEMO\)$'),
+                                      '',
+                                    ),
+                                    style: t.textTheme.titleSmall,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    '${order.code} · ${order.updatedAtLabel.split(" · ").last}',
+                                    style: t.textTheme.bodySmall?.copyWith(
+                                      color: c.onSurfaceVariant,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    MediaQuery.sizeOf(context).width * .29,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      order.totalMoney.format(),
+                                      style: t.textTheme.titleSmall,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    order.state.displayLabel,
+                                    textAlign: TextAlign.right,
+                                    style: t.textTheme.labelSmall?.copyWith(
+                                      color: c.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          MotionEntrance(
+            index: 4,
+            child: TactileCard(
+              onTap: () => context.push(AppRoutes.billing),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        LucideIcons.bot,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Plan ${summary.planDisplayLabel}',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      MotionValue(
+                        '${summary.usedMonthlyAutoReplies} / ${summary.maxMonthlyAutoReplies}',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TweenAnimationBuilder<double>(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 480),
+                    tween: Tween(
+                      begin: 0,
+                      end: summary.maxMonthlyAutoReplies == 0
+                          ? 0
+                          : (summary.usedMonthlyAutoReplies /
+                                    summary.maxMonthlyAutoReplies)
+                                .clamp(0.0, 1.0),
+                    ),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, value, _) =>
+                        LinearProgressIndicator(value: value),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Respuestas automáticas este mes',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 20),
-          const MotionEntrance(
-            index: 4,
-            child: SectionHeader(title: 'Accesos rápidos'),
-          ),
-          const SizedBox(height: 10),
+
           MotionEntrance(
             index: 5,
-            child: Column(
-              children: [
-                _QuickActionTile(
-                  icon: LucideIcons.headset,
-                  tone: BadgeTone.warning,
-                  title: 'Revisar pendientes de operador',
-                  subtitle:
-                      '${summary.pendingHandoffsCount} conversación(es) esperando respuesta humana',
-                  onTap: () => context.go(AppRoutes.conversations),
-                ),
-                const SizedBox(height: 10),
-                _QuickActionTile(
-                  icon: LucideIcons.bot,
-                  tone: BadgeTone.info,
-                  title: 'Automatización y handoff',
-                  subtitle: 'Reglas de horario, bienvenida y derivación humana',
-                  onTap: () => context.push(AppRoutes.automation),
-                ),
-                const SizedBox(height: 10),
-                _QuickActionTile(
-                  icon: LucideIcons.crown,
-                  tone: BadgeTone.success,
-                  title: 'Planes y consumo',
-                  subtitle: 'Comparar Gratis, Pro Mensual y Pro Anual',
-                  onTap: () => context.push(AppRoutes.billing),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroPill extends StatelessWidget {
-  const _HeroPill({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0x1FFFFFFF),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0x2EFFFFFF)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: Colors.white),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickActionTile extends StatelessWidget {
-  const _QuickActionTile({
-    required this.icon,
-    required this.tone,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final BadgeTone tone;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final (Color bg, Color fg) = switch (tone) {
-      BadgeTone.success => (AppColors.successContainer, AppColors.success),
-      BadgeTone.warning => (AppColors.warningContainer, AppColors.warning),
-      BadgeTone.danger => (AppColors.dangerContainer, AppColors.danger),
-      BadgeTone.info => (AppColors.infoContainer, AppColors.info),
-      BadgeTone.neutral => (
-        Theme.of(context).colorScheme.surfaceContainerHighest,
-        Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    };
-
-    return TactileCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(icon, size: 20, color: fg),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+            child: Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(LucideIcons.headset),
+                    title: const Text('Atención manual'),
+                    subtitle: Text('$pending en espera de un operador'),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: () => context.go(AppRoutes.conversations),
                   ),
-                ),
-              ],
+                  const Divider(indent: 56),
+                  ListTile(
+                    leading: const Icon(LucideIcons.bot),
+                    title: const Text('Asistente automático'),
+                    subtitle: const Text('Horarios y respuestas'),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: () => context.push(AppRoutes.automation),
+                  ),
+                ],
+              ),
             ),
           ),
-          Icon(
-            LucideIcons.chevronRight,
-            size: 18,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ],
+      ),
+    );
+  }
+}
+
+class _Shortcut extends StatelessWidget {
+  const _Shortcut({
+    required this.title,
+    required this.value,
+    required this.detail,
+    required this.icon,
+    required this.onTap,
+    this.alternate = false,
+  });
+  final String title, detail;
+  final int value;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool alternate;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final colors = t.colorScheme;
+    final bg = alternate ? colors.tertiaryContainer : colors.primaryContainer;
+    final fg = alternate
+        ? colors.onTertiaryContainer
+        : colors.onPrimaryContainer;
+    return TactileCard(
+      color: bg,
+      onTap: onTap,
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 19, color: fg),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  title,
+                  style: t.textTheme.titleSmall?.copyWith(color: fg),
+                ),
+              ),
+              Icon(LucideIcons.arrowUpRight, color: fg, size: 16),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              MotionValue(
+                '$value',
+                style: t.textTheme.headlineMedium?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                detail,
+                style: t.textTheme.bodySmall?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
         ],
       ),

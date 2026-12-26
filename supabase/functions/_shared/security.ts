@@ -73,3 +73,28 @@ export function computeExponentialBackoffSeconds(attempts: number): number {
   const base = Math.min(Math.max(attempts, 1), 6);
   return Math.min(30 * Math.pow(2, base - 1), 1800);
 }
+
+export interface PaymentReconciliationCheck {
+  expectedAmountMinor: number;
+  providerAmountMinor: number;
+  expectedCurrency: string;
+  providerCurrency: string;
+  expectedReference: string;
+  providerReference: string;
+  providerStatus: string;
+}
+
+export function evaluatePaymentReconciliation(
+  check: PaymentReconciliationCheck,
+): "verified" | "manual_review" | "expired" | "failed" {
+  if (check.providerStatus === "expired") return "expired";
+  if (check.providerStatus === "failed") return "failed";
+
+  const exactMatch =
+    check.providerStatus === "paid" &&
+    check.expectedAmountMinor === check.providerAmountMinor &&
+    check.expectedCurrency === check.providerCurrency &&
+    check.expectedReference === check.providerReference;
+
+  return exactMatch ? "verified" : "manual_review";
+}

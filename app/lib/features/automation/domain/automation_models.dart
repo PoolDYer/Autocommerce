@@ -1,3 +1,5 @@
+import '../../../core/domain/result.dart';
+
 /// Configuración del motor de automatización por negocio (Sección 9).
 class AutomationConfig {
   const AutomationConfig({
@@ -32,6 +34,13 @@ class AutomationConfig {
 /// Puerto de configuración de automatización (Fase 4 / Supabase).
 abstract interface class AutomationRepository {
   AutomationConfig loadConfig();
+
+  Future<Result<AutomationConfig>> fetchConfig(String businessId);
+
+  Future<Result<AutomationConfig>> saveConfig({
+    required String businessId,
+    required AutomationConfig config,
+  });
 }
 
 /// Puerto de proveedor de IA opcional (Sección 9 — Fake / Gemini dev / Paid prod).

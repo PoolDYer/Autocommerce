@@ -3,17 +3,66 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/domain/plan_quota_policy.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/billing_providers.dart';
 
-class BillingScreen extends ConsumerWidget {
+class BillingScreen extends ConsumerStatefulWidget {
   const BillingScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BillingScreen> createState() => _BillingScreenState();
+}
+
+class _BillingScreenState extends ConsumerState<BillingScreen> {
+  bool _processing = false;
+
+  Future<void> _selectPlan(PlanTier tier, bool isSimulated) async {
+    if (isSimulated) {
+      ref.read(billingSnapshotProvider.notifier).simulatePlanChange(tier);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Plan simulado en DEMO: ${tier.displayLabel} (sin cobro real).',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _processing = true);
+    final res = await ref
+        .read(billingSnapshotProvider.notifier)
+        .purchasePlan(tier);
+    if (!mounted) return;
+    setState(() => _processing = false);
+
+    final msg = res.fold(
+      onSuccess: (snap) =>
+          'Suscripción verificada: ${snap.activeTier.displayLabel}.',
+      onFailure: (error) => error.userMessage,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _restorePurchases() async {
+    setState(() => _processing = true);
+    final res = await ref
+        .read(billingSnapshotProvider.notifier)
+        .restorePurchases();
+    if (!mounted) return;
+    setState(() => _processing = false);
+    final msg = res.fold(
+      onSuccess: (snap) =>
+          'Estado sincronizado: ${snap.activeTier.displayLabel} (${snap.subscriptionStateLabel}).',
+      onFailure: (e) => e.userMessage,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final session = ref.watch(authSessionProvider);
     final isOwner = session?.canManageBillingAndSecrets ?? false;
 
@@ -34,7 +83,16 @@ class BillingScreen extends ConsumerWidget {
     final activePolicy = snapshot.quotaPolicy;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Planes y consumo')),
+      appBar: AppBar(
+        title: const Text('Planes y consumo'),
+        actions: [
+          if (!snapshot.isSimulated)
+            TextButton(
+              onPressed: _processing ? null : _restorePurchases,
+              child: const Text('Restaurar'),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
@@ -47,13 +105,20 @@ class BillingScreen extends ConsumerWidget {
                   StatusBadge(
                     label:
                         'Plan actual: ${snapshot.activeTier.displayLabel}'
-                        '${snapshot.isSimulated ? ' (DEMO)' : ''}',
+                        '${snapshot.isSimulated ? ' (DEMO)' : ' · ${snapshot.subscriptionStateLabel}'}',
                     icon: LucideIcons.crown,
                     tone: BadgeTone.success,
                   ),
+                  if (snapshot.expiresAtLabel != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Vigencia hasta: ${snapshot.expiresAtLabel}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   const Text(
-                    'Consumo mensual controlado en servidor',
+                    'Uso de este mes',
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 12),
@@ -85,7 +150,7 @@ class BillingScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           const MotionEntrance(
             index: 1,
-            child: SectionHeader(title: 'Comparación referencial de planes'),
+            child: SectionHeader(title: 'Compara los planes'),
           ),
           const SizedBox(height: 10),
           for (var i = 0; i < plans.length; i++) ...[
@@ -94,25 +159,18 @@ class BillingScreen extends ConsumerWidget {
               child: _PlanCard(
                 policy: plans[i],
                 isCurrent: plans[i].tier == snapshot.activeTier,
-                onSimulateSelect: () {
-                  ref
-                      .read(billingSnapshotProvider.notifier)
-                      .simulatePlanChange(plans[i].tier);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Plan simulado en DEMO: ${plans[i].tier.displayLabel} '
-                        '(sin cobro real · Play Billing real en Fase 8).',
-                      ),
-                    ),
-                  );
-                },
+                isSimulated: snapshot.isSimulated,
+                isProcessing: _processing,
+                onSelect: () =>
+                    _selectPlan(plans[i].tier, snapshot.isSimulated),
               ),
             ),
             const SizedBox(height: 12),
           ],
           Text(
-            '* Precios referenciales de diseño. En Fase 8 el precio oficial se obtendrá dinámicamente desde Google Play Billing según el país del usuario.',
+            snapshot.isSimulated
+                ? '* Precios de referencia. Los cambios en la demo no generan cobros.'
+                : '* Los pagos de suscripción son procesados por Google Play y verificados en servidor.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -149,7 +207,7 @@ class _QuotaMeter extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
-            Text(
+            MotionValue(
               '$used / $limit',
               style: const TextStyle(
                 fontWeight: FontWeight.w800,
@@ -161,12 +219,13 @@ class _QuotaMeter extends StatelessWidget {
         const SizedBox(height: 6),
         ClipRRect(
           borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 8,
-            backgroundColor: Theme.of(
-              context,
-            ).colorScheme.surfaceContainerHighest,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: progress),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 440),
+            curve: MotionTokens.emphasized,
+            builder: (_, value, _) => LinearProgressIndicator(value: value),
           ),
         ),
       ],
@@ -178,12 +237,16 @@ class _PlanCard extends StatelessWidget {
   const _PlanCard({
     required this.policy,
     required this.isCurrent,
-    required this.onSimulateSelect,
+    required this.isSimulated,
+    required this.isProcessing,
+    required this.onSelect,
   });
 
   final PlanQuotaPolicy policy;
   final bool isCurrent;
-  final VoidCallback onSimulateSelect;
+  final bool isSimulated;
+  final bool isProcessing;
+  final VoidCallback onSelect;
 
   String get _priceLabel => switch (policy.tier) {
     PlanTier.free => policy.referencePrice.format(),
@@ -202,24 +265,27 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isRecommended = policy.tier == PlanTier.proAnnual;
+    final buttonText = isSimulated
+        ? 'Probar plan en la demo'
+        : (policy.tier == PlanTier.free
+              ? 'Gestionar en Google Play'
+              : 'Suscribirme con Google Play');
 
     return TactileCard(
       borderColor: isCurrent
-          ? AppColors.success
-          : (isRecommended ? AppColors.primary : null),
+          ? BadgeTone.success.colors(context).$2
+          : (isRecommended ? Theme.of(context).colorScheme.primary : null),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  policy.tier.displayLabel,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+              Text(
+                policy.tier.displayLabel,
+                style: Theme.of(context).textTheme.titleLarge,
               ),
+              const SizedBox(height: 6),
               Text(
                 _priceLabel,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -244,10 +310,10 @@ class _PlanCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     LucideIcons.check,
                     size: 16,
-                    color: AppColors.success,
+                    color: BadgeTone.success.colors(context).$2,
                   ),
                   const SizedBox(width: 8),
                   Expanded(child: Text(line)),
@@ -266,16 +332,12 @@ class _PlanCard extends StatelessWidget {
               width: double.infinity,
               child: isRecommended
                   ? FilledButton(
-                      onPressed: onSimulateSelect,
-                      child: const Text(
-                        'Simular cambio en DEMO (Play Billing)',
-                      ),
+                      onPressed: isProcessing ? null : onSelect,
+                      child: Text(buttonText),
                     )
                   : OutlinedButton(
-                      onPressed: onSimulateSelect,
-                      child: const Text(
-                        'Simular cambio en DEMO (Play Billing)',
-                      ),
+                      onPressed: isProcessing ? null : onSelect,
+                      child: Text(buttonText),
                     ),
             ),
         ],

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/errors/money_formatter.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
+import '../../../shared/widgets/product_photo.dart';
 import '../../payments/domain/payment_models.dart';
 import '../application/orders_controller.dart';
 import '../domain/order_models.dart';
@@ -43,10 +45,13 @@ class OrderDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final orders = ref.watch(ordersProvider);
-    final match = orders.where((o) => o.id == orderId);
+    final order = ref.watch(
+      ordersProvider.select(
+        (orders) => orders.where((o) => o.id == orderId).firstOrNull,
+      ),
+    );
 
-    if (match.isEmpty) {
+    if (order == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Detalle de pedido')),
         body: const StateFeedbackView(
@@ -57,12 +62,12 @@ class OrderDetailScreen extends ConsumerWidget {
       );
     }
 
-    final order = match.first;
     final nextStates = order.state.allowedNextStates;
 
     return Scaffold(
       appBar: AppBar(title: Text('Pedido ${order.code}')),
       body: ListView(
+        cacheExtent: 480,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
           MotionEntrance(
@@ -113,9 +118,13 @@ class OrderDetailScreen extends ConsumerWidget {
                       StatusBadge(
                         label: 'Pago: ${order.payment.state.displayLabel}',
                         icon: LucideIcons.creditCard,
-                        tone: order.payment.state == PaymentState.verified
-                            ? BadgeTone.success
-                            : BadgeTone.warning,
+                        tone: switch (order.payment.state) {
+                          PaymentState.verified => BadgeTone.success,
+                          PaymentState.reconciledManually => BadgeTone.info,
+                          PaymentState.pending ||
+                          PaymentState.manualReview => BadgeTone.warning,
+                          _ => BadgeTone.danger,
+                        },
                       ),
                     ],
                   ),
@@ -126,7 +135,7 @@ class OrderDetailScreen extends ConsumerWidget {
           const SizedBox(height: 18),
           const MotionEntrance(
             index: 1,
-            child: SectionHeader(title: 'Ítems (snapshot de precio)'),
+            child: SectionHeader(title: 'Productos del pedido'),
           ),
           const SizedBox(height: 8),
           MotionEntrance(
@@ -134,45 +143,42 @@ class OrderDetailScreen extends ConsumerWidget {
             child: Card(
               child: Column(
                 children: [
-                  for (final item in order.items)
+                  for (var idx = 0; idx < order.items.length; idx++) ...[
                     ListTile(
-                      leading: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: AppColors.infoContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Center(
-                          child: Text(
-                            '${item.quantity}×',
-                            style: const TextStyle(
-                              color: AppColors.info,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13,
+                      leading: idx == 0
+                          ? Hero(
+                              tag: 'order-photo-${order.id}',
+                              child: ProductPhoto(
+                                id: order.items[idx].productId,
+                                size: 42,
+                              ),
+                            )
+                          : ProductPhoto(
+                              id: order.items[idx].productId,
+                              size: 42,
                             ),
-                          ),
-                        ),
-                      ),
                       title: Text(
-                        item.nameSnapshot,
+                        '${order.items[idx].quantity} × ${order.items[idx].nameSnapshot}',
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       subtitle: Text(
-                        '${MoneyFormatter.formatPen(item.unitPriceMinor)} c/u',
+                        '${MoneyFormatter.formatPen(order.items[idx].unitPriceMinor)} c/u',
                       ),
                       trailing: Text(
-                        MoneyFormatter.formatPen(item.subtotalMinor),
+                        MoneyFormatter.formatPen(
+                          order.items[idx].subtotalMinor,
+                        ),
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
+                  ],
                   const Divider(),
                   ListTile(
                     title: const Text(
-                      'Total calculado',
+                      'Total',
                       style: TextStyle(fontWeight: FontWeight.w800),
                     ),
                     trailing: Text(
@@ -202,10 +208,10 @@ class OrderDetailScreen extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         LucideIcons.shieldCheck,
                         size: 18,
-                        color: AppColors.primary,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -242,7 +248,8 @@ class OrderDetailScreen extends ConsumerWidget {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        if (order.payment.state == PaymentState.pending)
+                        if (ref.watch(appConfigProvider).isDemoMode &&
+                            order.payment.state == PaymentState.pending)
                           FilledButton.tonalIcon(
                             onPressed: () {
                               final res = ref
@@ -263,9 +270,10 @@ class OrderDetailScreen extends ConsumerWidget {
                               ).showSnackBar(SnackBar(content: Text(msg)));
                             },
                             icon: const Icon(LucideIcons.badgeCheck, size: 17),
-                            label: const Text('Simular pago OK (Sandbox)'),
+                            label: const Text('Simular pago correcto'),
                           ),
-                        if (order.payment.state == PaymentState.pending)
+                        if (ref.watch(appConfigProvider).isDemoMode &&
+                            order.payment.state == PaymentState.pending)
                           OutlinedButton.icon(
                             onPressed: () {
                               final res = ref
@@ -293,6 +301,45 @@ class OrderDetailScreen extends ConsumerWidget {
                             ),
                             label: const Text('Simular monto distinto'),
                           ),
+                        if (!ref.watch(appConfigProvider).isDemoMode &&
+                            order.payment.state == PaymentState.pending) ...[
+                          FilledButton.tonalIcon(
+                            onPressed: () async {
+                              final res = await ref
+                                  .read(ordersProvider.notifier)
+                                  .createRemotePaymentOrder(order);
+                              if (!context.mounted) return;
+                              final msg = res.fold(
+                                onSuccess: (p) =>
+                                    'Orden de cobro generada: ${p.reference}',
+                                onFailure: (e) => e.userMessage,
+                              );
+                              ScaffoldMessenger.of(
+                                context,
+                              ).showSnackBar(SnackBar(content: Text(msg)));
+                            },
+                            icon: const Icon(LucideIcons.link, size: 17),
+                            label: const Text('Generar cobro Culqi'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final res = await ref
+                                  .read(ordersProvider.notifier)
+                                  .checkRemotePaymentStatus(order);
+                              if (!context.mounted) return;
+                              final msg = res.fold(
+                                onSuccess: (st) =>
+                                    'Estado oficial en Culqi: ${st.displayLabel}',
+                                onFailure: (e) => e.userMessage,
+                              );
+                              ScaffoldMessenger.of(
+                                context,
+                              ).showSnackBar(SnackBar(content: Text(msg)));
+                            },
+                            icon: const Icon(LucideIcons.refreshCw, size: 17),
+                            label: const Text('Verificar pago'),
+                          ),
+                        ],
                         OutlinedButton.icon(
                           onPressed: () => _confirmManualReconciliation(
                             context,
@@ -303,7 +350,7 @@ class OrderDetailScreen extends ConsumerWidget {
                             LucideIcons.clipboardCheck,
                             size: 17,
                           ),
-                          label: const Text('Conciliar manualmente (auditado)'),
+                          label: const Text('Conciliar manualmente'),
                         ),
                       ],
                     ),
@@ -316,7 +363,7 @@ class OrderDetailScreen extends ConsumerWidget {
             const SizedBox(height: 18),
             const MotionEntrance(
               index: 5,
-              child: SectionHeader(title: 'Transiciones permitidas'),
+              child: SectionHeader(title: 'Actualizar pedido'),
             ),
             const SizedBox(height: 8),
             MotionEntrance(
@@ -328,6 +375,7 @@ class OrderDetailScreen extends ConsumerWidget {
                   for (final next in nextStates)
                     FilledButton.tonalIcon(
                       onPressed: () {
+                        HapticFeedback.mediumImpact();
                         ref
                             .read(ordersProvider.notifier)
                             .transitionOrder(order.id, next);
@@ -380,6 +428,7 @@ class _OrderProgressStrip extends StatelessWidget {
 
     final activeIdx = _activeIndex;
     final scheme = Theme.of(context).colorScheme;
+    final reduced = MediaQuery.disableAnimationsOf(context);
 
     return Row(
       children: [
@@ -388,28 +437,40 @@ class _OrderProgressStrip extends StatelessWidget {
             child: Column(
               children: [
                 AnimatedContainer(
-                  duration: MotionTokens.medium,
-                  height: 6,
+                  duration: reduced ? Duration.zero : MotionTokens.medium,
+                  curve: MotionTokens.emphasizedDecelerate,
+                  height: i == activeIdx ? 8 : 6,
                   decoration: BoxDecoration(
                     color: i <= activeIdx
-                        ? AppColors.success
+                        ? scheme.primary
                         : scheme.outlineVariant,
                     borderRadius: BorderRadius.circular(99),
+                    boxShadow: i == activeIdx
+                        ? [
+                            BoxShadow(
+                              color: scheme.primary.withValues(alpha: 0.40),
+                              blurRadius: 8,
+                            ),
+                          ]
+                        : const [],
                   ),
                 ),
                 const SizedBox(height: 5),
-                Text(
-                  _steps[i].$2,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                AnimatedDefaultTextStyle(
+                  duration: reduced ? Duration.zero : MotionTokens.fast,
+                  style: Theme.of(context).textTheme.labelSmall!.copyWith(
                     fontSize: 10.5,
                     fontWeight: i <= activeIdx
                         ? FontWeight.w800
                         : FontWeight.w500,
                     color: i <= activeIdx
-                        ? AppColors.success
+                        ? scheme.primary
                         : scheme.onSurfaceVariant,
+                  ),
+                  child: Text(
+                    _steps[i].$2,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
@@ -455,6 +516,7 @@ class _ManualReconciliationDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Conciliación manual'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

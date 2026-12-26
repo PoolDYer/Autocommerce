@@ -1,11 +1,56 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
 import '../application/automation_controller.dart';
 
 class AutomationScreen extends ConsumerWidget {
   const AutomationScreen({super.key});
+
+  Future<void> _editWelcomeMessage(
+    BuildContext context,
+    WidgetRef ref,
+    String current,
+  ) async {
+    final controller = TextEditingController(text: current);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Editar mensaje de bienvenida'),
+        content: TextField(
+          controller: controller,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Mensaje inicial del asistente',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updated == null || !context.mounted) return;
+
+    final res = await ref
+        .read(automationConfigProvider.notifier)
+        .setWelcomeMessage(updated);
+    if (!context.mounted) return;
+    final msg = res.fold(
+      onSuccess: (_) => 'Mensaje de bienvenida actualizado.',
+      onFailure: (e) => e.userMessage,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -13,22 +58,22 @@ class AutomationScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Automatización')),
-      body: ListView(
+      body: MotionList(
         padding: const EdgeInsets.all(16),
         children: [
-          const StatusBadge(
-            label: 'Motor determinista + herramientas validadas (Fase 4)',
-            icon: Icons.rule_outlined,
-            tone: BadgeTone.info,
+          const SectionIntro(
+            icon: Icons.smart_toy_outlined,
+            title: 'Respuestas automáticas',
+            description:
+                'Elige cuándo responde el asistente y cuándo interviene tu equipo.',
           ),
-          const SizedBox(height: 16),
           Card(
             child: Column(
               children: [
                 SwitchListTile(
-                  title: const Text('Asistente automático activo'),
+                  title: const Text('Activar asistente'),
                   subtitle: const Text(
-                    'Responde consultas usando exclusivamente catálogo, horarios y FAQ del negocio.',
+                    'Usa el catálogo, los horarios y las preguntas frecuentes.',
                   ),
                   value: config.enabled,
                   onChanged: (value) => ref
@@ -50,7 +95,7 @@ class AutomationScreen extends ConsumerWidget {
                 SwitchListTile(
                   title: const Text('Derivar capturas y reclamos a operador'),
                   subtitle: const Text(
-                    'Obligatorio: el asistente nunca confirma pagos a partir de capturas o mensajes.',
+                    'Las capturas y los mensajes nunca confirman un pago.',
                   ),
                   value: config.handoffOnPaymentEvidence,
                   onChanged: null,
@@ -59,7 +104,14 @@ class AutomationScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const SectionHeader(title: 'Mensaje de bienvenida'),
+          SectionHeader(
+            title: 'Mensaje de bienvenida',
+            action: TextButton(
+              onPressed: () =>
+                  _editWelcomeMessage(context, ref, config.welcomeMessage),
+              child: const Text('Editar'),
+            ),
+          ),
           const SizedBox(height: 8),
           Card(
             child: Padding(

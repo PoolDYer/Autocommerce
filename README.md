@@ -1,4 +1,4 @@
-# AutoCommerce (Nombre provisional)
+# Inbly
 
 SaaS móvil B2B multiempresa para pequeños negocios (mercado inicial: Ayacucho, Perú) que automatiza la atención comercial por WhatsApp Business Platform, gestión de catálogo, armado de pedidos, cobros verificados y suscripciones mediante Google Play Billing.
 
@@ -48,9 +48,9 @@ cd app
 flutter run --dart-define=APP_ENV=local
 ```
 
-## Identificador provisional de aplicación
+## Identificador de aplicación
 
-- Package name provisional Android: `pe.autocommerce.app` (confirmar marca e identificador definitivo antes de vincular Google Play Console).
+- Package name Android: `pe.inbly.app` · Paquete Dart: `inbly` (alineados a la marca **Inbly**).
 
 ## Reglas de seguridad y desarrollo
 

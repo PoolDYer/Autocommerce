@@ -1,17 +1,14 @@
-# autocommerce
+# Inbly
 
-Asistente comercial B2B multiempresa para pequenos negocios
+Asistente comercial para pequeños negocios. El cliente Android se ejecuta en modo de demostración local por defecto.
 
-## Getting Started
+## Identidad visual
 
-This project is a starting point for a Flutter application.
+- La firma vectorial de [Inbly](lib/shared/widgets/inbly_logo.dart) se trazó a partir de la imagen de referencia. Incluye el símbolo individual, la firma horizontal y variantes para fondos oscuros y el icono monocromático.
+- [Los temas](lib/core/theme/app_theme.dart) combinan petróleo, verde y menta. El menú de apariencia permite elegir Sistema, Claro u Oscuro. La elección se guarda en el dispositivo.
+- Android selecciona la imagen nativa de arranque según el sistema. Flutter respeta la preferencia guardada al mostrar la firma y omite la transición si se ha reducido el movimiento.
+- El paquete Dart `inbly` y el identificador Android `pe.inbly.app` están alineados a la marca **Inbly**.
 
-A few resources to get you started if this is your first Flutter project:
+## Desarrollo
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Desde este directorio, ejecuta `flutter pub get`, `flutter analyze` y `flutter test`. Usa `flutter run` para iniciar la demo. Si cambia el símbolo, regenera los recursos Android con `flutter test tool/render_inbly_icons.dart` y revisa los PNG antes de publicar.

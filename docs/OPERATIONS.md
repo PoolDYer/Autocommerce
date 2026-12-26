@@ -1,4 +1,4 @@
-# Operación, Observabilidad y Recuperación — AutoCommerce
+# Operación, Observabilidad y Recuperación — Inbly
 
 ## 1. Métricas operativas objetivo (Fases 7–10)
 

@@ -1,4 +1,4 @@
-# Contrato de APIs y Máquinas de Estado — AutoCommerce
+# Contrato de APIs y Máquinas de Estado — Inbly
 
 ## 1. Edge Functions (Supabase / TypeScript Deno)
 

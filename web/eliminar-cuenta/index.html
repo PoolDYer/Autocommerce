@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es-PE">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eliminación de Cuenta y Datos · Inbly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">in</span>
+        <span>Inbly</span>
+      </a>
+      <nav class="nav">
+        <a href="/">Inicio</a>
+        <a href="/privacidad">Privacidad</a>
+        <a href="/terminos">Términos</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="doc-card">
+      <h1>Solicitud de Eliminación de Cuenta y Datos</h1>
+      <p class="doc-meta">Aplicación: Inbly (pe.inbly.app) · Gestión oficial de cierre de cuenta</p>
+
+      <h2>Opción 1: Eliminar tu cuenta al instante desde la app Inbly</h2>
+      <ol>
+        <li>Abre la aplicación <strong>Inbly</strong> e inicia sesión con tu cuenta.</li>
+        <li>Ve a la pestaña <strong>Negocio → Cuenta y seguridad</strong>.</li>
+        <li>Toca <strong>Solicitar eliminación de cuenta</strong>.</li>
+        <li>Escribe <code>ELIMINAR</code> para confirmar. Tu usuario, tokens y accesos se revocarán de inmediato.</li>
+      </ol>
+
+      <h2>Opción 2: Solicitar eliminación desde la web (sin tener la app instalada)</h2>
+      <p>
+        Si desinstalaste la app o no puedes iniciar sesión, completa este formulario o envía un correo desde tu
+        dirección registrada a <a href="mailto:soporte@inbly.pe">soporte@inbly.pe</a> con el asunto
+        <strong>"Solicitud de eliminación de cuenta Inbly"</strong>. Procesamos solicitudes web en un plazo máximo de 7 días hábiles.
+      </p>
+
+      <form id="deleteForm" onsubmit="return openDeletionEmail(event)">
+        <div class="form-group">
+          <label for="email">Correo electrónico registrado en Inbly</label>
+          <input id="email" type="email" required placeholder="tu-correo@ejemplo.com" />
+        </div>
+        <div class="form-group">
+          <label for="reason">Motivo (opcional)</label>
+          <textarea id="reason" rows="3" placeholder="Indícanos brevemente el motivo o cualquier detalle adicional"></textarea>
+        </div>
+        <button class="btn btn-primary" type="submit">Enviar solicitud por correo</button>
+      </form>
+
+      <h2>¿Qué datos se eliminan y cuáles se conservan?</h2>
+      <ul>
+        <li><strong>Se eliminan de inmediato:</strong> tu cuenta de autenticación, perfil personal, membresías de negocio, tokens de notificaciones push y accesos activos. Si eras el único propietario del negocio, el negocio se marca como eliminado y queda inaccesible.</li>
+        <li><strong>Registros mínimos conservados por obligación legal:</strong> constancia de la solicitud de eliminación y registros contables/auditoría de transacciones exigidos por normativa tributaria peruana durante el plazo legal aplicable, tras lo cual se purgan definitivamente.</li>
+      </ul>
+      <div class="notice">
+        <strong>Importante sobre suscripciones:</strong> eliminar tu cuenta en Inbly no cancela automáticamente
+        una suscripción activa en Google Play. Recuerda cancelarla en <em>Google Play → Pagos y suscripciones</em>.
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container footer-grid">
+      <div>© 2026 Inbly · Ayacucho, Perú</div>
+      <div class="footer-links">
+        <a href="/">Inicio</a>
+        <a href="/privacidad">Política de Privacidad</a>
+        <a href="/terminos">Términos y Devoluciones</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    function openDeletionEmail(e) {
+      e.preventDefault();
+      const email = document.getElementById("email").value.trim();
+      const reason = document.getElementById("reason").value.trim();
+      const subject = encodeURIComponent("Solicitud de eliminación de cuenta Inbly");
+      const body = encodeURIComponent(
+        "Solicito la eliminación permanente de mi cuenta de Inbly (pe.inbly.app).\n\n" +
+        "Correo registrado: " + email + "\n" +
+        "Motivo: " + (reason || "No especificado") + "\n"
+      );
+      window.location.href = "mailto:soporte@inbly.pe?subject=" + subject + "&body=" + body;
+      return false;
+    }
+  </script>
+</body>
+</html>

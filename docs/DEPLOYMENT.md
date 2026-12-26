@@ -1,4 +1,4 @@
-# Estrategia de Entornos y Despliegue — AutoCommerce
+# Estrategia de Entornos y Despliegue — Inbly
 
 ## 1. Entornos
 

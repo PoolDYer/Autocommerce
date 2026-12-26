@@ -1,5 +1,5 @@
-# Configuración base de Supabase local (se completará en Fase 2 al inicializar Supabase CLI)
-project_id = "autocommerce"
+# Configuración de Supabase para Inbly (local y push de Auth a remoto)
+project_id = "inbly"
 
 [api]
 enabled = true
@@ -16,5 +16,6 @@ port = 54323
 
 [auth]
 enabled = true
-site_url = "http://localhost:3000"
+site_url = "https://inbly.pe"
+additional_redirect_urls = ["inbly://auth-callback"]
 enable_signup = true

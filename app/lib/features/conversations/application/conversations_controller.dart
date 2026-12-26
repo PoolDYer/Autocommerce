@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/di/app_module_providers.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/domain/result.dart';
 import '../../../core/errors/app_error.dart';
 import '../../auth/application/auth_controller.dart';
@@ -23,7 +26,23 @@ class ConversationsController extends Notifier<List<ConversationThread>> {
 
   @override
   List<ConversationThread> build() {
+    final config = ref.watch(appConfigProvider);
+    final session = ref.watch(authSessionProvider);
+    if (config.usesRemoteBackend &&
+        session != null &&
+        session.businessId.isNotEmpty) {
+      unawaited(refresh());
+    }
     return ref.read(conversationRepositoryProvider).loadThreads();
+  }
+
+  Future<void> refresh() async {
+    final businessId = ref.read(authSessionProvider)?.businessId ?? '';
+    if (businessId.isEmpty) return;
+    final res = await ref
+        .read(conversationRepositoryProvider)
+        .fetchThreads(businessId);
+    res.fold(onSuccess: (threads) => state = threads, onFailure: (_) {});
   }
 
   Result<ConversationThread> toggleAutomation(String threadId) {
@@ -34,6 +53,19 @@ class ConversationsController extends Notifier<List<ConversationThread>> {
           for (final thread in state)
             if (thread.id == threadId) updated else thread,
         ];
+        final businessId = ref.read(authSessionProvider)?.businessId ?? '';
+        if (ref.read(appConfigProvider).usesRemoteBackend &&
+            businessId.isNotEmpty) {
+          unawaited(
+            ref
+                .read(conversationRepositoryProvider)
+                .updateStateRemote(
+                  businessId: businessId,
+                  threadId: threadId,
+                  state: updated.state,
+                ),
+          );
+        }
         return Success(updated);
       },
       onFailure: Failure.new,
@@ -60,14 +92,25 @@ class ConversationsController extends Notifier<List<ConversationThread>> {
           for (final thread in state)
             if (thread.id == threadId) updated else thread,
         ];
+        if (ref.read(appConfigProvider).usesRemoteBackend &&
+            businessId.isNotEmpty) {
+          unawaited(
+            ref
+                .read(conversationRepositoryProvider)
+                .sendOperatorMessageRemote(
+                  businessId: businessId,
+                  threadId: threadId,
+                  body: body,
+                ),
+          );
+        }
         return Success(updated);
       },
       onFailure: Failure.new,
     );
   }
 
-  /// Simulador de cliente (Fase 4): ingresa un mensaje ficticio, ejecuta el motor
-  /// determinista P0 contra el catálogo/FAQ reales y crea pedido si el cliente confirma.
+  /// Simulador de cliente (solo entorno DEMO local).
   Result<AutomationDecision?> simulateCustomerInbound(
     String threadId,
     String customerMessage,
@@ -105,7 +148,6 @@ class ConversationsController extends Notifier<List<ConversationThread>> {
       return const Success(null);
     }
 
-    // Verificar cuota mensual antes de emitir respuesta automática.
     final quotaCheck = ref
         .read(billingSnapshotProvider.notifier)
         .consumeAutoReply();

@@ -1,3 +1,4 @@
+import '../../../core/domain/result.dart';
 import '../domain/automation_models.dart';
 
 final class FakeAutomationRepository implements AutomationRepository {
@@ -12,6 +13,16 @@ final class FakeAutomationRepository implements AutomationRepository {
         '¡Hola! Soy el asistente automático de Sabor Huamanga (DEMO). '
         'Puedo informarte precios reales de nuestra carta, horarios o armar un pedido para tu confirmación.',
   );
+
+  @override
+  Future<Result<AutomationConfig>> fetchConfig(String businessId) async =>
+      Success(loadConfig());
+
+  @override
+  Future<Result<AutomationConfig>> saveConfig({
+    required String businessId,
+    required AutomationConfig config,
+  }) async => Success(config);
 }
 
 final class FakeAiAssistantGateway implements AiAssistantGateway {

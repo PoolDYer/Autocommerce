@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Inbly</string>
+    <color name="inbly_canvas">#F4F8F6</color>
+    <color name="inbly_splash_bg">#052A28</color>
+    <color name="inbly_splash_start">#031A1C</color>
+    <color name="inbly_splash_center">#063835</color>
+    <color name="inbly_splash_end">#0A564A</color>
+    <color name="inbly_tile">#F2FAF6</color>
+</resources>

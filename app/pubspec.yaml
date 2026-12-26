@@ -1,5 +1,5 @@
-name: autocommerce
-description: "Asistente comercial B2B multiempresa para pequenos negocios"
+name: inbly
+description: "Inbly · Asistente comercial para pequeños negocios"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -34,12 +34,19 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  shared_preferences: ^2.5.4
   flutter_riverpod: ^3.3.2
   go_router: ^17.5.0
   flutter_animate: ^4.5.2
   animations: ^2.2.0
   fl_chart: ^1.3.2
   lucide_icons_flutter: ^4.0.5
+  supabase_flutter: ^2.8.4
+  in_app_purchase: ^3.2.1
+  url_launcher: ^6.3.1
+  image_picker: ^1.1.2
+  share_plus: ^10.1.4
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:
@@ -62,6 +69,13 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  fonts:
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf
+  assets:
+    - assets/fonts/OFL.txt
+    - assets/menu/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

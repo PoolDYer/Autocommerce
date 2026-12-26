@@ -1,3 +1,5 @@
+import '../../../core/domain/result.dart';
+
 class ProductCategory {
   const ProductCategory({
     required this.id,
@@ -19,6 +21,7 @@ class CatalogProduct {
     required this.priceMinor,
     required this.available,
     this.variants = const [],
+    this.imageUrl,
   });
 
   final String id;
@@ -30,22 +33,27 @@ class CatalogProduct {
   final int priceMinor;
   final bool available;
   final List<String> variants;
+  final String? imageUrl;
 
   CatalogProduct copyWith({
+    String? categoryId,
     String? name,
     String? description,
     int? priceMinor,
     bool? available,
     List<String>? variants,
+    String? imageUrl,
+    bool clearImageUrl = false,
   }) {
     return CatalogProduct(
       id: id,
-      categoryId: categoryId,
+      categoryId: categoryId ?? this.categoryId,
       name: name ?? this.name,
       description: description ?? this.description,
       priceMinor: priceMinor ?? this.priceMinor,
       available: available ?? this.available,
       variants: variants ?? this.variants,
+      imageUrl: clearImageUrl ? null : (imageUrl ?? this.imageUrl),
     );
   }
 }
@@ -53,4 +61,46 @@ class CatalogProduct {
 abstract interface class CatalogRepository {
   List<ProductCategory> loadCategories();
   List<CatalogProduct> loadProducts();
+
+  Future<
+    Result<({List<ProductCategory> categories, List<CatalogProduct> products})>
+  >
+  fetchCatalog(String businessId);
+
+  Future<Result<ProductCategory>> createCategory({
+    required String businessId,
+    required String name,
+    required int position,
+  });
+
+  Future<Result<void>> deleteCategory({
+    required String businessId,
+    required String categoryId,
+  });
+
+  Future<Result<CatalogProduct>> createProduct({
+    required String businessId,
+    required String categoryId,
+    required String name,
+    required String description,
+    required int priceMinor,
+    String? imageUrl,
+  });
+
+  Future<Result<CatalogProduct>> updateProduct({
+    required String businessId,
+    required CatalogProduct product,
+  });
+
+  Future<Result<void>> deleteProduct({
+    required String businessId,
+    required String productId,
+  });
+
+  Future<Result<String>> uploadProductImage({
+    required String businessId,
+    required String fileName,
+    required List<int> bytes,
+    required String contentType,
+  });
 }

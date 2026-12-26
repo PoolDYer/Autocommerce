@@ -1,4 +1,4 @@
-# PRD — AutoCommerce (MVP)
+# PRD — Inbly (MVP)
 
 **Versión:** 1.0  
 **Mercado inicial:** Ayacucho, Perú (`es-PE`, `PEN`, `America/Lima`)  

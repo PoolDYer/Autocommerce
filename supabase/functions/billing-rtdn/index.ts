@@ -1,8 +1,16 @@
-// Fase 8 — Receptor autenticado de Real-Time Developer Notifications (Pub/Sub OIDC).
-// Reglas: validar JWT OIDC de Google Pub/Sub (emisor + audiencia) y consultar siempre
-// el estado oficial en Google Play Developer API antes de cambiar derechos.
+// Receptor autenticado de Real-Time Developer Notifications (Google Play Pub/Sub OIDC).
+// Reglas:
+// - Validar JWT OIDC contra JWKS de Google (emisor, audiencia, firma RS256).
+// - Registrar idempotencia en webhook_events(provider='google_play_rtdn', event_key=messageId).
+// - Encolar reconciliación autoritativa contra Google Play Developer API.
 
-import { createCorrelationId, jsonResponse } from "../_shared/security.ts";
+import { createCorrelationId, jsonResponse, sha256Hex } from "../_shared/security.ts";
+import {
+  createServiceClient,
+  enqueueOutboxJob,
+  recordWebhookIdempotency,
+  verifyGooglePubSubOidcToken,
+} from "../_shared/supabase.ts";
 
 export type SubscriptionLifecycleState =
   | "free"
@@ -49,25 +57,98 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse(401, { error: "missing_pubsub_oidc_token" }, correlationId);
   }
 
+  const expectedAudience = Deno.env.get("PUBSUB_RTDN_AUDIENCE") ?? "";
+  if (!expectedAudience) {
+    return jsonResponse(503, { error: "rtdn_audience_not_configured" }, correlationId);
+  }
+
+  const token = authHeader.slice("Bearer ".length).trim();
+  const isOidcValid = await verifyGooglePubSubOidcToken(token, expectedAudience);
+  if (!isOidcValid) {
+    return jsonResponse(401, { error: "invalid_pubsub_oidc_token" }, correlationId);
+  }
+
+  const rawBody = await req.text();
+  let envelope: { message?: { messageId?: string; data?: string } };
   try {
-    const envelope = (await req.json()) as {
-      message?: { messageId?: string; data?: string };
-    };
-    if (!envelope.message?.messageId || !envelope.message?.data) {
-      return jsonResponse(400, { error: "invalid_pubsub_envelope" }, correlationId);
+    envelope = JSON.parse(rawBody);
+  } catch {
+    return jsonResponse(400, { error: "malformed_payload" }, correlationId);
+  }
+
+  if (!envelope.message?.messageId || !envelope.message?.data) {
+    return jsonResponse(400, { error: "invalid_pubsub_envelope" }, correlationId);
+  }
+
+  try {
+    const supabase = createServiceClient();
+    const payloadHash = await sha256Hex(rawBody);
+    const { isDuplicate } = await recordWebhookIdempotency(supabase, {
+      provider: "google_play_rtdn",
+      eventKey: envelope.message.messageId,
+      payloadHash,
+    });
+    if (isDuplicate) {
+      return jsonResponse(200, { status: "duplicate_ignored" }, correlationId);
     }
 
-    // Registrar idempotencia en webhook_events(provider='google_play_rtdn', event_key=messageId)
-    // y encolar reconciliación autoritativa contra Google Play Developer API.
+    const decoded = JSON.parse(atob(envelope.message.data)) as {
+      packageName?: string;
+      subscriptionNotification?: {
+        notificationType?: number;
+        purchaseToken?: string;
+        subscriptionId?: string;
+      };
+    };
+
+    const subNotif = decoded.subscriptionNotification;
+    if (!subNotif?.purchaseToken || subNotif.notificationType == null) {
+      await supabase
+        .from("webhook_events")
+        .update({ state: "ignored" })
+        .eq("provider", "google_play_rtdn")
+        .eq("event_key", envelope.message.messageId);
+      return jsonResponse(200, { status: "ignored_non_subscription_rtdn" }, correlationId);
+    }
+
+    const tokenRef = await sha256Hex(subNotif.purchaseToken);
+    const { data: sub } = await supabase
+      .from("subscriptions")
+      .select("business_id")
+      .eq("token_reference", tokenRef)
+      .maybeSingle();
+
+    if (sub) {
+      const mappedState = mapPlayNotificationTypeToState(subNotif.notificationType);
+      await enqueueOutboxJob(supabase, {
+        businessId: sub.business_id,
+        type: "play_rtdn_reconcile",
+        idempotencyKey: `rtdn-${envelope.message.messageId}`,
+        payload: {
+          business_id: sub.business_id,
+          purchase_token: subNotif.purchaseToken,
+          notification_type: subNotif.notificationType,
+          hint_state: mappedState,
+        },
+      });
+    }
+
+    await supabase
+      .from("webhook_events")
+      .update({ state: "processed" })
+      .eq("provider", "google_play_rtdn")
+      .eq("event_key", envelope.message.messageId);
+
     return jsonResponse(
       200,
       {
-        status: "rtdn_accepted",
+        status: "rtdn_processed",
         event_key: envelope.message.messageId,
       },
       correlationId,
     );
-  } catch {
-    return jsonResponse(400, { error: "malformed_payload" }, correlationId);
+  } catch (err) {
+    console.error("billing_rtdn_error", correlationId, String(err));
+    return jsonResponse(500, { error: "internal_rtdn_error" }, correlationId);
   }
 });

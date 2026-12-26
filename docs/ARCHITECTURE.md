@@ -1,8 +1,8 @@
-# Arquitectura Técnica — AutoCommerce
+# Arquitectura Técnica — Inbly
 
 ## 1. Visión general
 
-AutoCommerce es una plataforma SaaS B2B multiempresa con cliente móvil Android en **Flutter + Dart** y backend gestionado sobre **Supabase (PostgreSQL + RLS + Auth + Storage + Edge Functions en TypeScript/Deno + Outbox/Cron)**.
+Inbly es una plataforma SaaS B2B multiempresa con cliente móvil Android en **Flutter + Dart** y backend gestionado sobre **Supabase (PostgreSQL + RLS + Auth + Storage + Edge Functions en TypeScript/Deno + Outbox/Cron)**.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
 
 Organización **feature-first por contextos acotados (Bounded Contexts)** con regla de dependencias estricta verificada automáticamente en CI (`test/architecture/architecture_rules_test.dart`):
 
-- `lib/app/`: `AutoCommerceApp`, `AppShell` (5 destinos) y **Composition Root** (`lib/app/di/app_module_providers.dart`), único archivo autorizado a cablear adaptadores concretos de `infrastructure/` contra los puertos de `domain/` mediante **Abstract Factory (`AppModuleFactory`)** según `AppEnvironment`.
+- `lib/app/`: `InblyApp`, `AppShell` (5 destinos) y **Composition Root** (`lib/app/di/app_module_providers.dart`), único archivo autorizado a cablear adaptadores concretos de `infrastructure/` contra los puertos de `domain/` mediante **Abstract Factory (`AppModuleFactory`)** según `AppEnvironment`.
 - `lib/core/domain/`: primitivas de dominio 100% Dart puro (sin Flutter ni Riverpod):
   - `Money` (**Value Object** en céntimos enteros PEN).
   - `Result<T>` (`Success` / `Failure` — **Result/Either Pattern**).

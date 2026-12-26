@@ -1,6 +1,7 @@
+import '../../../core/domain/result.dart';
 import '../domain/catalog_models.dart';
 
-/// Adaptador Fake en memoria para Fase 1 y pruebas automatizadas.
+/// Adaptador Fake en memoria para entorno local DEMO y pruebas automatizadas.
 final class FakeCatalogRepository implements CatalogRepository {
   const FakeCatalogRepository();
 
@@ -57,4 +58,75 @@ final class FakeCatalogRepository implements CatalogRepository {
       available: true,
     ),
   ];
+
+  @override
+  Future<
+    Result<({List<ProductCategory> categories, List<CatalogProduct> products})>
+  >
+  fetchCatalog(String businessId) async {
+    return Success((categories: loadCategories(), products: loadProducts()));
+  }
+
+  @override
+  Future<Result<ProductCategory>> createCategory({
+    required String businessId,
+    required String name,
+    required int position,
+  }) async {
+    return Success(
+      ProductCategory(
+        id: 'cat-demo-${DateTime.now().millisecondsSinceEpoch}',
+        name: name.trim(),
+        position: position,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<void>> deleteCategory({
+    required String businessId,
+    required String categoryId,
+  }) async => const Success(null);
+
+  @override
+  Future<Result<CatalogProduct>> createProduct({
+    required String businessId,
+    required String categoryId,
+    required String name,
+    required String description,
+    required int priceMinor,
+    String? imageUrl,
+  }) async {
+    return Success(
+      CatalogProduct(
+        id: 'prod-demo-${DateTime.now().millisecondsSinceEpoch}',
+        categoryId: categoryId,
+        name: name.trim(),
+        description: description.trim(),
+        priceMinor: priceMinor,
+        available: true,
+        imageUrl: imageUrl,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<CatalogProduct>> updateProduct({
+    required String businessId,
+    required CatalogProduct product,
+  }) async => Success(product);
+
+  @override
+  Future<Result<void>> deleteProduct({
+    required String businessId,
+    required String productId,
+  }) async => const Success(null);
+
+  @override
+  Future<Result<String>> uploadProductImage({
+    required String businessId,
+    required String fileName,
+    required List<int> bytes,
+    required String contentType,
+  }) async => Success('local://$fileName');
 }

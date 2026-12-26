@@ -1,8 +1,8 @@
-import 'package:autocommerce/core/domain/money.dart';
-import 'package:autocommerce/core/domain/plan_quota_policy.dart';
-import 'package:autocommerce/core/domain/result.dart';
-import 'package:autocommerce/core/domain/role_authorization_policy.dart';
-import 'package:autocommerce/core/errors/app_error.dart';
+import 'package:inbly/core/domain/money.dart';
+import 'package:inbly/core/domain/plan_quota_policy.dart';
+import 'package:inbly/core/domain/result.dart';
+import 'package:inbly/core/domain/role_authorization_policy.dart';
+import 'package:inbly/core/errors/app_error.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

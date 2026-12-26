@@ -1,0 +1,6 @@
+# Plantilla para firma release de Google Play (NUNCA subir key.properties real a Git)
+# Copia este archivo a `app/android/key.properties` y completa los valores de tu upload keystore.
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=inbly-upload
+storeFile=../inbly-upload-keystore.jks

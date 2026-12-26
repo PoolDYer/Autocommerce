@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/config/app_config.dart';
 import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
 import '../application/conversations_controller.dart';
@@ -20,10 +21,29 @@ class ConversationDetailScreen extends ConsumerStatefulWidget {
 
 class _ConversationDetailScreenState
     extends ConsumerState<ConversationDetailScreen> {
+  final _scroll = ScrollController();
+
+  void _lastMessage() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final end = _scroll.position.maxScrollExtent;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _scroll.jumpTo(end);
+      } else {
+        _scroll.animateTo(
+          end,
+          duration: MotionTokens.medium,
+          curve: MotionTokens.emphasized,
+        );
+      }
+    });
+  }
+
   final _replyController = TextEditingController();
 
   @override
   void dispose() {
+    _scroll.dispose();
     _replyController.dispose();
     super.dispose();
   }
@@ -57,6 +77,7 @@ class _ConversationDetailScreenState
         .simulateCustomerInbound(threadId, message);
     result.fold(
       onSuccess: (decision) {
+        _lastMessage();
         if (decision != null && decision.shouldConfirmDraftOrder) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -77,9 +98,12 @@ class _ConversationDetailScreenState
 
   @override
   Widget build(BuildContext context) {
-    final threads = ref.watch(conversationsProvider);
-    final match = threads.where((t) => t.id == widget.threadId);
-    if (match.isEmpty) {
+    final thread = ref.watch(
+      conversationsProvider.select(
+        (threads) => threads.where((t) => t.id == widget.threadId).firstOrNull,
+      ),
+    );
+    if (thread == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Conversación')),
         body: const StateFeedbackView(
@@ -91,32 +115,27 @@ class _ConversationDetailScreenState
       );
     }
 
-    final thread = match.first;
     final isBotActive = thread.state == ConversationState.botActive;
     final isClosed = thread.state == ConversationState.closed;
     final colorScheme = Theme.of(context).colorScheme;
 
     final (
-      Color bannerBg,
       String bannerLabel,
       IconData bannerIcon,
       BadgeTone bannerTone,
     ) = switch (thread.state) {
       ConversationState.botActive => (
-        AppColors.infoContainer,
-        'Automatización activa · Responder manualmente pausará el bot',
+        'Responder pausará el bot',
         LucideIcons.bot,
         BadgeTone.info,
       ),
       ConversationState.humanHandoff => (
-        AppColors.warningContainer,
-        'Atención manual del operador activa',
+        'Atención manual activa',
         LucideIcons.headset,
         BadgeTone.warning,
       ),
       ConversationState.closed => (
-        colorScheme.surfaceContainerHighest,
-        'Conversación cerrada · Responder o activar bot la reabrirá',
+        'Conversación cerrada',
         LucideIcons.circleCheck,
         BadgeTone.neutral,
       ),
@@ -126,10 +145,13 @@ class _ConversationDetailScreenState
       appBar: AppBar(
         title: Row(
           children: [
-            InitialsAvatar(
-              name: thread.customerName,
-              radius: 17,
-              tone: bannerTone,
+            Hero(
+              tag: 'chat-avatar-${thread.id}',
+              child: InitialsAvatar(
+                name: thread.customerName,
+                radius: 17,
+                tone: bannerTone,
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -154,43 +176,68 @@ class _ConversationDetailScreenState
             ),
           ],
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TextButton.icon(
-              onPressed: () {
-                ref
-                    .read(conversationsProvider.notifier)
-                    .toggleAutomation(thread.id);
-              },
-              icon: Icon(
-                isBotActive ? LucideIcons.pause : LucideIcons.play,
-                size: 16,
-              ),
-              label: Text(
-                isBotActive
-                    ? 'Pausar bot'
-                    : (isClosed ? 'Reabrir con bot' : 'Activar bot'),
-              ),
-            ),
-          ),
-        ],
       ),
       body: Column(
         children: [
           AnimatedContainer(
-            duration: MotionTokens.medium,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : MotionTokens.medium,
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: bannerBg,
-            child: StatusBadge(
-              label: bannerLabel,
-              icon: bannerIcon,
-              tone: bannerTone,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+            decoration: BoxDecoration(
+              color: bannerTone.colors(context).$1,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  bannerIcon,
+                  size: 17,
+                  color: bannerTone.colors(context).$2,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: MotionValue(
+                      bannerLabel,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: bannerTone.colors(context).$2,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: TextButton.icon(
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      ref
+                          .read(conversationsProvider.notifier)
+                          .toggleAutomation(thread.id);
+                    },
+                    icon: Icon(
+                      isBotActive ? LucideIcons.pause : LucideIcons.play,
+                      size: 16,
+                    ),
+                    label: Text(
+                      isBotActive
+                          ? 'Pausar bot'
+                          : (isClosed ? 'Reabrir con bot' : 'Activar bot'),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Expanded(
             child: ListView.separated(
+              controller: _scroll,
+              cacheExtent: 480,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.all(16),
               itemCount: thread.messages.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
@@ -213,20 +260,25 @@ class _ConversationDetailScreenState
                 };
                 final bubbleColor = isInbound
                     ? colorScheme.surfaceContainerLowest
-                    : colorScheme.primaryContainer;
+                    : colorScheme.primary;
                 final bubbleTextColor = isInbound
                     ? colorScheme.onSurface
-                    : colorScheme.onPrimaryContainer;
+                    : colorScheme.onPrimary;
 
                 return MotionEntrance(
+                  key: ValueKey(message.id),
                   index: index > 5 ? 0 : index,
                   slideY: 0.04,
+                  slideX: isInbound ? -0.045 : 0.045,
                   child: Align(
                     alignment: isInbound
                         ? Alignment.centerLeft
                         : Alignment.centerRight,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 320),
+                      constraints: BoxConstraints(
+                        maxWidth: (MediaQuery.sizeOf(context).width * .79)
+                            .clamp(150.0, 420.0),
+                      ),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -303,33 +355,70 @@ class _ConversationDetailScreenState
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton.outlined(
-                      tooltip: 'Simular mensaje de cliente (DEMO)',
-                      onPressed: () =>
-                          _openCustomerSimulator(context, thread.id),
-                      icon: const Icon(LucideIcons.flaskConical, size: 19),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _replyController,
-                        decoration: const InputDecoration(
-                          hintText: 'Escribe una respuesta manual (DEMO)...',
+                    if (!thread.isServiceWindowOpen) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: StatusBadge(
+                          label:
+                              'Ventana de 24h de WhatsApp vencida · Espera nuevo mensaje del cliente',
+                          icon: LucideIcons.clockAlert,
+                          tone: BadgeTone.warning,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      tooltip: 'Enviar respuesta DEMO',
-                      onPressed: () {
-                        ref
-                            .read(conversationsProvider.notifier)
-                            .sendManualReply(thread.id, _replyController.text);
-                        _replyController.clear();
-                      },
-                      icon: const Icon(LucideIcons.sendHorizontal, size: 19),
+                    ],
+                    Row(
+                      children: [
+                        if (ref.watch(appConfigProvider).isDemoMode) ...[
+                          IconButton.outlined(
+                            tooltip: 'Simular mensaje de cliente (DEMO)',
+                            onPressed: () =>
+                                _openCustomerSimulator(context, thread.id),
+                            icon: const Icon(
+                              LucideIcons.flaskConical,
+                              size: 19,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: TextField(
+                            controller: _replyController,
+                            enabled: thread.isServiceWindowOpen,
+                            minLines: 1,
+                            maxLines: 4,
+                            decoration: InputDecoration(
+                              hintText: thread.isServiceWindowOpen
+                                  ? 'Escribe tu respuesta'
+                                  : 'Ventana de 24h cerrada',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filled(
+                          tooltip: ref.watch(appConfigProvider).isDemoMode
+                              ? 'Enviar respuesta DEMO'
+                              : 'Enviar mensaje',
+                          onPressed: thread.isServiceWindowOpen
+                              ? () {
+                                  ref
+                                      .read(conversationsProvider.notifier)
+                                      .sendManualReply(
+                                        thread.id,
+                                        _replyController.text,
+                                      );
+                                  _replyController.clear();
+                                  _lastMessage();
+                                }
+                              : null,
+                          icon: const Icon(
+                            LucideIcons.sendHorizontal,
+                            size: 19,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -388,14 +477,14 @@ class _CustomerSimulatorSheetState extends State<_CustomerSimulatorSheet> {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Icon(
+                Icon(
                   LucideIcons.flaskConical,
                   size: 20,
-                  color: AppColors.primary,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Simulador de cliente (DEMO)',
+                  'Cliente de prueba',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -404,7 +493,7 @@ class _CustomerSimulatorSheetState extends State<_CustomerSimulatorSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Prueba consultas de catálogo, confirmación de pedidos, capturas de pago o ataques de prompt injection.',
+              'Elige un mensaje o escribe una consulta para probar el asistente.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 14),

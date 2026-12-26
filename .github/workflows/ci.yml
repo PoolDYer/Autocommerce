@@ -36,16 +36,31 @@ jobs:
       - name: Run tests
         run: flutter test
 
-  secret_guard:
-    name: Basic Secret Pattern Guard
+  edge_functions_checks:
+    name: Supabase Edge Functions Security Tests (Deno)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Ensure no .env files are tracked
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Run Edge Function security & automation tests
+        run: deno test supabase/functions/_shared/security_test.ts
+
+  secret_guard:
+    name: Secret & Keystore Pattern Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Ensure no .env, key.properties or keystores are tracked
         run: |
-          if git ls-files | grep -E '(^|/)\.env($|\..+)' | grep -v '\.env\.example$'; then
-            echo "ERROR: Tracked .env file detected."
+          if git ls-files | grep -E '(^|/)\.env($|\..+)|key\.properties$|\.(jks|keystore)$' | grep -vE '\.(example)$'; then
+            echo "ERROR: Tracked secret or keystore file detected."
             exit 1
           fi

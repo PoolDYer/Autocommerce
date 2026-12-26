@@ -1,6 +1,6 @@
-import 'package:autocommerce/app/app.dart';
-import 'package:autocommerce/features/auth/application/auth_controller.dart';
-import 'package:autocommerce/features/auth/domain/auth_session.dart';
+import 'package:inbly/app/app.dart';
+import 'package:inbly/features/auth/application/auth_controller.dart';
+import 'package:inbly/features/auth/domain/auth_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +9,7 @@ void main() {
   testWidgets(
     'renders DEMO banner and navigates across all 5 main destinations',
     (tester) async {
-      await tester.pumpWidget(const ProviderScope(child: AutoCommerceApp()));
+      await tester.pumpWidget(const ProviderScope(child: InblyApp()));
       await tester.pumpAndSettle();
 
       // Banner DEMO visible en entorno local.
@@ -46,10 +46,7 @@ void main() {
     container.read(authSessionProvider.notifier).switchRole(UserRole.operator);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const AutoCommerceApp(),
-      ),
+      UncontrolledProviderScope(container: container, child: const InblyApp()),
     );
     await tester.pumpAndSettle();
 
@@ -70,7 +67,7 @@ void main() {
   testWidgets(
     'preserves current route when switching roles and redirects on signOut',
     (tester) async {
-      await tester.pumpWidget(const ProviderScope(child: AutoCommerceApp()));
+      await tester.pumpWidget(const ProviderScope(child: InblyApp()));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Negocio').last);
@@ -97,14 +94,14 @@ void main() {
       await tester.tap(find.text('Cerrar sesión'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Bienvenido a AutoCommerce'), findsOneWidget);
+      expect(find.text('Bienvenido a Inbly'), findsOneWidget);
     },
   );
 
   testWidgets('displays accurate banner for closed conversations', (
     tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: AutoCommerceApp()));
+    await tester.pumpWidget(const ProviderScope(child: InblyApp()));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Conversaciones').last);
@@ -124,7 +121,7 @@ void main() {
   testWidgets('validates product dialog inputs inline in catalog', (
     tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: AutoCommerceApp()));
+    await tester.pumpWidget(const ProviderScope(child: InblyApp()));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Catálogo').last);

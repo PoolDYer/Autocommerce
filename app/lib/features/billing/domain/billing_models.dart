@@ -1,4 +1,5 @@
 import '../../../core/domain/plan_quota_policy.dart';
+import '../../../core/domain/result.dart';
 
 /// Instantánea de derechos y consumo mensual de suscripción (Secciones 5 y 12).
 class BillingSnapshot {
@@ -8,6 +9,8 @@ class BillingSnapshot {
     required this.usedMonthlyOrders,
     required this.resetDateLabel,
     required this.isSimulated,
+    this.subscriptionStateLabel = 'Activa',
+    this.expiresAtLabel,
   });
 
   final PlanTier activeTier;
@@ -15,6 +18,8 @@ class BillingSnapshot {
   final int usedMonthlyOrders;
   final String resetDateLabel;
   final bool isSimulated;
+  final String subscriptionStateLabel;
+  final String? expiresAtLabel;
 
   PlanQuotaPolicy get quotaPolicy => PlanQuotaPolicy.forTier(activeTier);
 
@@ -28,8 +33,17 @@ class BillingSnapshot {
       (usedMonthlyOrders / quotaPolicy.maxMonthlyOrders).clamp(0.0, 1.0);
 }
 
-/// Puerto de suscripciones (DIP — sustituible por GooglePlayBillingGateway en Fase 8).
+/// Puerto de suscripciones (DIP — Fake en local, Google Play Billing + backend en staging/prod).
 abstract interface class BillingGateway {
   BillingSnapshot loadCurrentSnapshot();
   List<PlanQuotaPolicy> listAvailablePlans();
+
+  Future<Result<BillingSnapshot>> fetchCurrentSnapshot(String businessId);
+
+  Future<Result<BillingSnapshot>> purchasePlan({
+    required String businessId,
+    required PlanTier tier,
+  });
+
+  Future<Result<BillingSnapshot>> restorePurchases(String businessId);
 }

@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/inbly_logo.dart';
 import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
 import '../../auth/application/auth_controller.dart';
@@ -19,7 +20,12 @@ class BusinessHubScreen extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Negocio')),
+      appBar: AppBar(
+        title: Text(
+          'Negocio',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
@@ -31,15 +37,11 @@ class BusinessHubScreen extends ConsumerWidget {
                 gradient: isDark
                     ? AppColors.darkHeroGradient
                     : AppColors.heroGradient,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(26),
               ),
               child: Row(
                 children: [
-                  InitialsAvatar(
-                    name: session?.businessName ?? 'AutoCommerce',
-                    radius: 26,
-                    tone: BadgeTone.info,
-                  ),
+                  const InblyLogo.symbol(reversed: true, width: 48),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -60,14 +62,13 @@ class BusinessHubScreen extends ConsumerWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xFFCBD5E1),
+                            color: AppColors.heroMuted,
                             fontSize: 12.5,
                           ),
                         ),
                         const SizedBox(height: 10),
                         StatusBadge(
-                          label:
-                              'Rol: ${session?.role.displayLabel ?? 'Sin rol'}',
+                          label: session?.role.displayLabel ?? 'Sin rol',
                           icon: isOwner
                               ? LucideIcons.shieldCheck
                               : LucideIcons.headset,
@@ -83,7 +84,7 @@ class BusinessHubScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           const MotionEntrance(
             index: 1,
-            child: SectionHeader(title: 'Operación del comercio'),
+            child: SectionHeader(title: 'Gestión'),
           ),
           const SizedBox(height: 10),
           MotionEntrance(
@@ -98,7 +99,7 @@ class BusinessHubScreen extends ConsumerWidget {
                     subtitle: 'Horarios, FAQ, ubicación comercial y entrega',
                     onTap: () => context.push(AppRoutes.businessConfig),
                   ),
-                  const Divider(),
+                  const Divider(indent: 70, endIndent: 16),
                   _HubTile(
                     icon: LucideIcons.bot,
                     tone: BadgeTone.success,
@@ -107,7 +108,7 @@ class BusinessHubScreen extends ConsumerWidget {
                         'Asistente, horarios de respuesta y derivación humana',
                     onTap: () => context.push(AppRoutes.automation),
                   ),
-                  const Divider(),
+                  const Divider(indent: 70, endIndent: 16),
                   _HubTile(
                     icon: LucideIcons.plug,
                     tone: BadgeTone.warning,
@@ -117,13 +118,12 @@ class BusinessHubScreen extends ConsumerWidget {
                         : 'Solo visible y gestionable por el Propietario',
                     onTap: () => context.push(AppRoutes.integrations),
                   ),
-                  const Divider(),
+                  const Divider(indent: 70, endIndent: 16),
                   _HubTile(
                     icon: LucideIcons.chartColumn,
                     tone: BadgeTone.info,
                     title: 'Reportes',
-                    subtitle:
-                        'Ventas verificadas, consultas y exportación futura',
+                    subtitle: 'Ventas confirmadas y pagos pendientes',
                     onTap: () => context.push(AppRoutes.reports),
                   ),
                 ],
@@ -133,7 +133,7 @@ class BusinessHubScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           const MotionEntrance(
             index: 3,
-            child: SectionHeader(title: 'Suscripción, cuenta y soporte'),
+            child: SectionHeader(title: 'Cuenta y soporte'),
           ),
           const SizedBox(height: 10),
           MotionEntrance(
@@ -146,11 +146,11 @@ class BusinessHubScreen extends ConsumerWidget {
                     tone: BadgeTone.warning,
                     title: 'Planes y consumo',
                     subtitle: isOwner
-                        ? 'Plan Gratis · Comparar Pro mensual y anual'
+                        ? 'Revisar límites y comparar planes'
                         : 'Solo el Propietario administra suscripciones',
                     onTap: () => context.push(AppRoutes.billing),
                   ),
-                  const Divider(),
+                  const Divider(indent: 70, endIndent: 16),
                   _HubTile(
                     icon: LucideIcons.shield,
                     tone: BadgeTone.info,
@@ -159,20 +159,20 @@ class BusinessHubScreen extends ConsumerWidget {
                         'Perfil, roles, cierre de sesión y eliminación de cuenta',
                     onTap: () => context.push(AppRoutes.accountSecurity),
                   ),
-                  const Divider(),
+                  const Divider(indent: 70, endIndent: 16),
                   _HubTile(
                     icon: LucideIcons.slidersHorizontal,
                     tone: BadgeTone.neutral,
-                    title: 'Asistente de configuración inicial',
-                    subtitle: 'Revisar onboarding del negocio',
+                    title: 'Configuración inicial',
+                    subtitle: 'Nombre, rubro y opciones de entrega',
                     onTap: () => context.push(AppRoutes.onboarding),
                   ),
-                  const Divider(),
+                  const Divider(indent: 70, endIndent: 16),
                   _HubTile(
                     icon: LucideIcons.circleHelp,
                     tone: BadgeTone.success,
-                    title: 'Ayuda y guía oficial',
-                    subtitle: 'Conexión paso a paso y resolución de problemas',
+                    title: 'Centro de ayuda',
+                    subtitle: 'Preguntas frecuentes',
                     onTap: () => context.push(AppRoutes.help),
                   ),
                 ],
@@ -202,16 +202,7 @@ class _HubTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color bg, Color fg) = switch (tone) {
-      BadgeTone.success => (AppColors.successContainer, AppColors.success),
-      BadgeTone.warning => (AppColors.warningContainer, AppColors.warning),
-      BadgeTone.danger => (AppColors.dangerContainer, AppColors.danger),
-      BadgeTone.info => (AppColors.infoContainer, AppColors.info),
-      BadgeTone.neutral => (
-        Theme.of(context).colorScheme.surfaceContainerHighest,
-        Theme.of(context).colorScheme.onSurfaceVariant,
-      ),
-    };
+    final (bg, fg) = tone.colors(context);
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),

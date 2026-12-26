@@ -1,4 +1,4 @@
-# Diseño de Base de Datos y Multiempresa — AutoCommerce
+# Diseño de Base de Datos y Multiempresa — Inbly
 
 > Las migraciones SQL definitivas se implementan y prueban en **Fase 2** (`supabase/migrations/`). Nunca aplicar cambios manuales ad-hoc en dashboard ni ejecutar `db reset` contra entornos remotos.
 

@@ -1,5 +1,5 @@
-import 'package:autocommerce/core/config/app_config.dart';
-import 'package:autocommerce/core/errors/money_formatter.dart';
+import 'package:inbly/core/config/app_config.dart';
+import 'package:inbly/core/errors/money_formatter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

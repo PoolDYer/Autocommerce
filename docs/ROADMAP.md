@@ -1,4 +1,4 @@
-# Roadmap de Implementación — AutoCommerce
+# Roadmap de Implementación — Inbly
 
 > Regla de ejecución: cada fase con verificación local automatizada, separación estricta `DEMO/Mock` vs `Sandbox` vs `Producción`, y sin activar credenciales ni cargos reales sin aprobación expresa del propietario.
 
@@ -20,4 +20,15 @@
 
 1. Instalar `supabase` CLI y `deno` en el equipo Windows para ejecutar `supabase start` y `supabase test db` contra Docker local.
 2. Credenciales sandbox de terceros: Meta for Developers (número de prueba WhatsApp), Culqi Sandbox, Firebase (FCM pruebas) y Google Play Console (producto `pro_subscription` + License Testers).
-3. Validación de campo (10–15 entrevistas a negocios en Ayacucho) y confirmación del `applicationId` definitivo (`pe.autocommerce.app` es provisional) y keystore de firma release.
+3. Validación de campo (10–15 entrevistas a negocios en Ayacucho) y confirmación final de disponibilidad comercial de `pe.inbly.app` y keystore de firma release.
+
+## Interfaz de la demo · 2026-12-22 / 2026-12-23
+
+- Se rediseñaron las 16 pantallas y se añadieron filtros de cobro y entrega. En teléfonos, la pestaña de conversaciones se llama «Chats».
+- Las pruebas de interfaz cubren la persistencia de filtros, la búsqueda y la navegación en modo oscuro a 320 px lógicos con texto ampliado y movimiento reducido.
+- Pendiente para producción — sustituir las series ilustrativas de ventas por agregados por fecha del servidor y validar la interfaz en dispositivos físicos con TalkBack.
+- Segunda revisión visual — Inicio muestra pedidos recientes, gráficos de línea o barras y accesos a pedidos y chats. La prueba del gráfico cubre la selección, el cambio de vista y el retorno al importe actual de cero soles.
+- Inbly incorpora iconos de Android, arranque con la firma de marca y un selector de tema persistente. La transición de arranque respeta el ajuste de movimiento reducido.
+- Tercera revisión UX/UI y marca (2026-12-23) — Se alinearon paquete Dart (`inbly`), `applicationId`/`namespace` Android (`pe.inbly.app`), `MainActivity.kt`, configuración IDE y Supabase a la marca **Inbly**. Se rediseñó `InblyLaunch` y el arranque nativo Android con fondo degradado petróleo-esmeralda, auras luminosas, anillos orbitales y barra de progreso de marca; se añadieron transiciones interactivas (swipe horizontal entre pestañas, dock inferior deslizable, retroceso interactivo desde borde izquierdo, Hero en pedidos/chats, filtros direccionales y tarjetas con brillo táctil en el punto de contacto).
+- Auditoría y optimización de fluidez (2026-12-24) — Se separó el arranque en capa estática cacheada (`drawRawPoints` + `RepaintBoundary`) y capa dinámica ligera (~10 llamadas/frame sin `saveLayer`), se precargan miniaturas locales durante el arranque, `BranchSwitcher` pasó a arrastre por `ValueNotifier` sin `setState` con retorno elástico suave y `RepaintBoundary` por pestaña, las rutas eliminaron el blur de `BoxShadow` por borde degradado lineal, `TactileCard` evita pulsaciones falsas al hacer scroll y se añadieron selectores Riverpod + `cacheExtent` en listas.
+- Endurecimiento integral a producción (2026-12-24) — Se creó migración `20261224000001_production_hardening.sql` (revocación `PUBLIC` en RPCs `SECURITY DEFINER`, bucket Storage `product-images` aislado por tenant, RPCs transaccionales de onboarding, pedidos multi-ítem con snapshot, transición de estado, conciliación manual auditada y series de ventas reales, y publicación Realtime). Se completaron las 10 Edge Functions de `docs/API.md` + tests Deno. En Flutter se implementó `SupabaseModuleFactory` (11 adaptadores reales + `GooglePlayBillingGateway`), CRUD completo de catálogo/categorías/fotos, pedidos multi-ítem, edición de horarios/FAQs/bienvenida, exportación CSV real, eliminación de cuenta, links legales, sanitización PII en `Observability` y gating estricto de controles DEMO. En Android se añadieron `INTERNET`, `POST_NOTIFICATIONS`, `networkSecurityConfig`, `allowBackup=false`, deep links `inbly://`, `proguard-rules.pro`, R8/ProGuard y carga condicional de `key.properties`.

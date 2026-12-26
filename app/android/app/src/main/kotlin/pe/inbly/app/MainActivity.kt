@@ -1,4 +1,4 @@
-package pe.autocommerce.autocommerce
+package pe.inbly.app
 
 import io.flutter.embedding.android.FlutterActivity
 

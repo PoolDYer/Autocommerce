@@ -1,4 +1,4 @@
-# Plan de Pruebas y Criterios de Calidad — AutoCommerce
+# Plan de Pruebas y Criterios de Calidad — Inbly
 
 ## 1. Pirámide de pruebas
 

@@ -1,11 +1,11 @@
-import 'package:autocommerce/core/domain/money.dart';
-import 'package:autocommerce/core/domain/outbox_queue.dart';
-import 'package:autocommerce/features/automation/domain/automation_engine.dart';
-import 'package:autocommerce/features/conversations/application/conversations_controller.dart';
-import 'package:autocommerce/features/conversations/domain/conversation_models.dart';
-import 'package:autocommerce/features/orders/application/orders_controller.dart';
-import 'package:autocommerce/features/orders/domain/order_models.dart';
-import 'package:autocommerce/features/payments/domain/payment_models.dart';
+import 'package:inbly/core/domain/money.dart';
+import 'package:inbly/core/domain/outbox_queue.dart';
+import 'package:inbly/features/automation/domain/automation_engine.dart';
+import 'package:inbly/features/conversations/application/conversations_controller.dart';
+import 'package:inbly/features/conversations/domain/conversation_models.dart';
+import 'package:inbly/features/orders/application/orders_controller.dart';
+import 'package:inbly/features/orders/domain/order_models.dart';
+import 'package:inbly/features/payments/domain/payment_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

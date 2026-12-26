@@ -1,5 +1,5 @@
 -- ============================================================================
--- AutoCommerce — Seed ficticio local (SOLO DATOS SINTÉTICOS DEMO)
+-- Inbly — Seed ficticio local (SOLO DATOS SINTÉTICOS DEMO)
 -- Prohibido incluir datos personales reales, teléfonos reales o credenciales.
 -- ============================================================================
 

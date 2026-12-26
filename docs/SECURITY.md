@@ -1,4 +1,4 @@
-# Seguridad y Privacidad — AutoCommerce
+# Seguridad y Privacidad — Inbly
 
 ## 1. Controles obligatorios de seguridad
 

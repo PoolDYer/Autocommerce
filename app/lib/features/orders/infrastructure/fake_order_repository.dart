@@ -1,7 +1,8 @@
+import '../../../core/domain/result.dart';
 import '../../payments/domain/payment_models.dart';
 import '../domain/order_models.dart';
 
-/// Adaptador Fake en memoria para Fase 1 y pruebas automatizadas.
+/// Adaptador Fake en memoria para entorno local DEMO y pruebas automatizadas.
 final class FakeOrderRepository implements OrderRepository {
   const FakeOrderRepository();
 
@@ -82,4 +83,71 @@ final class FakeOrderRepository implements OrderRepository {
       ),
     ),
   ];
+
+  @override
+  Future<Result<List<OrderRecord>>> fetchOrders(String businessId) async =>
+      Success(loadOrders());
+
+  @override
+  Future<Result<OrderRecord>> createOrderRemote({
+    required String businessId,
+    required String customerName,
+    required String fulfillmentType,
+    required List<OrderItem> items,
+    String? customerPhone,
+    String? deliveryAddress,
+    String notes = '',
+  }) async {
+    final totalMinor = items.fold<int>(0, (s, i) => s + i.subtotalMinor);
+    final code = 'PED-${DateTime.now().millisecondsSinceEpoch % 10000}';
+    return Success(
+      OrderRecord(
+        id: 'ord-demo-${DateTime.now().millisecondsSinceEpoch}',
+        businessId: businessId,
+        code: code,
+        customerName: customerName.trim(),
+        customerPhone: customerPhone,
+        fulfillmentType: fulfillmentType,
+        deliveryAddress: deliveryAddress,
+        notes: notes,
+        state: OrderState.awaitingPayment,
+        items: items,
+        payment: PaymentSummary(
+          providerLabel: 'Culqi Sandbox (simulado)',
+          reference: 'DEMO-$code',
+          amountMinor: totalMinor,
+          state: PaymentState.pending,
+        ),
+        updatedAtLabel: 'Ahora',
+      ),
+    );
+  }
+
+  @override
+  Future<Result<OrderRecord>> transitionOrderRemote({
+    required String businessId,
+    required String orderId,
+    required OrderState nextState,
+    String? reason,
+  }) async {
+    final found = loadOrders().first.copyWith(state: nextState);
+    return Success(found);
+  }
+
+  @override
+  Future<Result<OrderRecord>> reconcileManuallyRemote({
+    required String orderId,
+    required String reason,
+  }) async {
+    final base = loadOrders().first;
+    return Success(
+      base.copyWith(
+        state: OrderState.paid,
+        payment: base.payment.copyWith(
+          state: PaymentState.reconciledManually,
+          reconciliationNote: reason,
+        ),
+      ),
+    );
+  }
 }

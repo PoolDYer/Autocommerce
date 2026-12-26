@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_widgets.dart';
+import '../../../shared/widgets/inbly_logo.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../settings/application/settings_providers.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -14,14 +18,37 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final _nameController = TextEditingController(text: 'Sabor Huamanga (DEMO)');
-  final _addressController = TextEditingController(
-    text: 'Jr. 28 de Julio 240, Ayacucho',
-  );
+  late final TextEditingController _nameController;
+  late final TextEditingController _addressController;
   String _selectedSegment = 'Restaurante';
   bool _supportsPickup = true;
   bool _supportsDelivery = true;
+  bool _saving = false;
   String? _nameError;
+
+  @override
+  void initState() {
+    super.initState();
+    final isDemo = ref.read(appConfigProvider).isDemoMode;
+    final session = ref.read(authSessionProvider);
+    final settings = ref.read(businessSettingsProvider);
+    _nameController = TextEditingController(
+      text: isDemo
+          ? (session?.businessName ?? 'Sabor Huamanga (DEMO)')
+          : (session?.onboardingCompleted == true
+                ? (session?.businessName ?? '')
+                : ''),
+    );
+    _addressController = TextEditingController(
+      text: isDemo
+          ? 'Jr. 28 de Julio 240, Ayacucho'
+          : (settings.address == 'Sin dirección registrada'
+                ? ''
+                : settings.address),
+    );
+    _supportsPickup = settings.supportsPickup;
+    _supportsDelivery = settings.supportsDelivery;
+  }
 
   @override
   void dispose() {
@@ -30,19 +57,78 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     super.dispose();
   }
 
+  Future<void> _submit() async {
+    final trimmedName = _nameController.text.trim();
+    if (trimmedName.isEmpty) {
+      setState(() => _nameError = 'Ingresa el nombre de tu negocio.');
+      return;
+    }
+
+    setState(() => _saving = true);
+    final outcome = await ref
+        .read(authSessionProvider.notifier)
+        .completeOnboarding(
+          businessName: trimmedName,
+          businessType: _selectedSegment,
+          address: _addressController.text.trim(),
+          supportsPickup: _supportsPickup,
+          supportsDelivery: _supportsDelivery,
+        );
+
+    if (outcome.isSuccess && _addressController.text.trim().isNotEmpty) {
+      final currentHours = ref.read(businessSettingsProvider).hours;
+      await ref
+          .read(businessSettingsProvider.notifier)
+          .saveProfile(
+            address: _addressController.text.trim(),
+            supportsPickup: _supportsPickup,
+            supportsDelivery: _supportsDelivery,
+            hours: currentHours,
+          );
+    }
+
+    if (!mounted) return;
+    setState(() => _saving = false);
+
+    outcome.fold(
+      onSuccess: (_) {
+        final isDemo = ref.read(appConfigProvider).isDemoMode;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isDemo
+                  ? 'Nombre del negocio actualizado en la demo.'
+                  : 'Negocio configurado correctamente.',
+            ),
+          ),
+        );
+        context.go(AppRoutes.dashboard);
+      },
+      onFailure: (error) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.userMessage)));
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDemo = ref.watch(appConfigProvider).isDemoMode;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Configurar negocio')),
-      body: ListView(
+      body: MotionList(
         padding: const EdgeInsets.all(16),
         children: [
-          const StatusBadge(
-            label: 'Onboarding gradual · No requiere WhatsApp ni pagos aún',
-            icon: Icons.rocket_launch_outlined,
-            tone: BadgeTone.info,
+          const Center(child: InblyLogo(width: 112)),
+          SectionIntro(
+            icon: Icons.storefront_outlined,
+            title: 'Tu tienda en Inbly',
+            description: isDemo
+                ? 'Personaliza la demo. Puedes explorarla sin conectar WhatsApp ni pagos.'
+                : 'Completa los datos básicos de tu comercio para activar tu catálogo y pedidos.',
           ),
-          const SizedBox(height: 16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -64,6 +150,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _selectedSegment,
                     decoration: const InputDecoration(
                       labelText: 'Rubro principal',
@@ -97,7 +184,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   TextField(
                     controller: _addressController,
                     decoration: const InputDecoration(
-                      labelText: 'Dirección comercial (Ayacucho)',
+                      labelText: 'Dirección comercial',
                       prefixIcon: Icon(Icons.location_on_outlined),
                     ),
                   ),
@@ -124,28 +211,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    onPressed: () {
-                      final trimmedName = _nameController.text.trim();
-                      if (trimmedName.isEmpty) {
-                        setState(
-                          () => _nameError = 'Ingresa el nombre de tu negocio.',
-                        );
-                        return;
-                      }
-                      ref
-                          .read(authSessionProvider.notifier)
-                          .updateBusinessName(trimmedName);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Datos iniciales guardados en entorno DEMO.',
-                          ),
-                        ),
-                      );
-                      context.go(AppRoutes.dashboard);
-                    },
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: const Text('Guardar y continuar al inicio'),
+                    onPressed: _saving ? null : _submit,
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check_circle_outline),
+                    label: const Text('Guardar y continuar'),
                   ),
                 ],
               ),

@@ -1,13 +1,14 @@
-import 'package:autocommerce/app/di/app_module_providers.dart';
-import 'package:autocommerce/core/domain/domain_event.dart';
-import 'package:autocommerce/core/domain/plan_quota_policy.dart';
-import 'package:autocommerce/core/errors/app_error.dart';
-import 'package:autocommerce/features/billing/domain/billing_models.dart';
-import 'package:autocommerce/features/catalog/application/catalog_controller.dart';
-import 'package:autocommerce/features/orders/application/orders_controller.dart';
-import 'package:autocommerce/features/orders/domain/order_events.dart';
-import 'package:autocommerce/features/orders/domain/order_models.dart';
-import 'package:autocommerce/features/payments/domain/payment_models.dart';
+import 'package:inbly/app/di/app_module_providers.dart';
+import 'package:inbly/core/domain/domain_event.dart';
+import 'package:inbly/core/domain/plan_quota_policy.dart';
+import 'package:inbly/core/domain/result.dart';
+import 'package:inbly/core/errors/app_error.dart';
+import 'package:inbly/features/billing/domain/billing_models.dart';
+import 'package:inbly/features/catalog/application/catalog_controller.dart';
+import 'package:inbly/features/orders/application/orders_controller.dart';
+import 'package:inbly/features/orders/domain/order_events.dart';
+import 'package:inbly/features/orders/domain/order_models.dart';
+import 'package:inbly/features/payments/domain/payment_models.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,6 +28,21 @@ final class _ProPlanBillingGatewayStub implements BillingGateway {
   List<PlanQuotaPolicy> listAvailablePlans() => [
     PlanQuotaPolicy.forTier(PlanTier.proMonthly),
   ];
+
+  @override
+  Future<Result<BillingSnapshot>> fetchCurrentSnapshot(
+    String businessId,
+  ) async => Success(loadCurrentSnapshot());
+
+  @override
+  Future<Result<BillingSnapshot>> purchasePlan({
+    required String businessId,
+    required PlanTier tier,
+  }) async => Success(loadCurrentSnapshot());
+
+  @override
+  Future<Result<BillingSnapshot>> restorePurchases(String businessId) async =>
+      Success(loadCurrentSnapshot());
 }
 
 void main() {

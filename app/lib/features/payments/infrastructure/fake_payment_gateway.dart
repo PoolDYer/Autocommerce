@@ -35,4 +35,26 @@ final class FakePaymentGateway implements PaymentGateway {
       ),
     );
   }
+
+  @override
+  Future<Result<PaymentSummary>> createRemotePaymentOrder({
+    required String businessId,
+    required String orderId,
+    required Money amount,
+  }) async {
+    return createPaymentAttempt(
+      businessId: businessId,
+      orderId: orderId,
+      amount: amount,
+      idempotencyKey: 'demo-$orderId',
+    );
+  }
+
+  @override
+  Future<Result<PaymentState>> checkRemotePaymentStatus({
+    required String businessId,
+    required String orderId,
+  }) async {
+    return const Success(PaymentState.pending);
+  }
 }

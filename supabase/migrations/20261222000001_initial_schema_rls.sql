@@ -1,5 +1,5 @@
 -- ============================================================================
--- AutoCommerce — Migración Inicial Fase 2 (22 tablas, FK compuestas, RLS y RPCs)
+-- Inbly — Migración Inicial Fase 2 (22 tablas, FK compuestas, RLS y RPCs)
 -- Basada en PLAN_MAESTRO_ANTIGRAVITY.md (Sección 7) y docs/DATABASE.md
 -- ============================================================================
 

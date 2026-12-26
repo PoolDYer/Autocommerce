@@ -1,15 +1,35 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/di/app_module_providers.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/domain/plan_quota_policy.dart';
 import '../../../core/domain/result.dart';
 import '../../../core/errors/app_error.dart';
+import '../../auth/application/auth_controller.dart';
 import '../domain/billing_models.dart';
 
 class BillingController extends Notifier<BillingSnapshot> {
   @override
   BillingSnapshot build() {
+    final config = ref.watch(appConfigProvider);
+    final session = ref.watch(authSessionProvider);
+    if (config.usesRemoteBackend &&
+        session != null &&
+        session.businessId.isNotEmpty) {
+      unawaited(refresh());
+    }
     return ref.read(billingGatewayProvider).loadCurrentSnapshot();
+  }
+
+  Future<void> refresh() async {
+    final businessId = ref.read(authSessionProvider)?.businessId ?? '';
+    if (businessId.isEmpty) return;
+    final res = await ref
+        .read(billingGatewayProvider)
+        .fetchCurrentSnapshot(businessId);
+    res.fold(onSuccess: (snap) => state = snap, onFailure: (_) {});
   }
 
   /// Consume una respuesta automática respetando la cuota mensual del plan activo.
@@ -31,6 +51,8 @@ class BillingController extends Notifier<BillingSnapshot> {
       usedMonthlyOrders: state.usedMonthlyOrders,
       resetDateLabel: state.resetDateLabel,
       isSimulated: state.isSimulated,
+      subscriptionStateLabel: state.subscriptionStateLabel,
+      expiresAtLabel: state.expiresAtLabel,
     );
     state = updated;
     return Success(updated);
@@ -48,6 +70,25 @@ class BillingController extends Notifier<BillingSnapshot> {
       resetDateLabel: state.resetDateLabel,
       isSimulated: state.isSimulated,
     );
+  }
+
+  /// Inicia flujo real de suscripción con Google Play Billing y verificación server-side.
+  Future<Result<BillingSnapshot>> purchasePlan(PlanTier tier) async {
+    final businessId = ref.read(authSessionProvider)?.businessId ?? '';
+    final res = await ref
+        .read(billingGatewayProvider)
+        .purchasePlan(businessId: businessId, tier: tier);
+    res.fold(onSuccess: (snap) => state = snap, onFailure: (_) {});
+    return res;
+  }
+
+  Future<Result<BillingSnapshot>> restorePurchases() async {
+    final businessId = ref.read(authSessionProvider)?.businessId ?? '';
+    final res = await ref
+        .read(billingGatewayProvider)
+        .restorePurchases(businessId);
+    res.fold(onSuccess: (snap) => state = snap, onFailure: (_) {});
+    return res;
   }
 }
 

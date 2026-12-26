@@ -1,3 +1,5 @@
+import '../../../core/domain/result.dart';
+
 enum IntegrationMode { mock, sandbox, production }
 
 class IntegrationSummary {
@@ -8,6 +10,7 @@ class IntegrationSummary {
     required this.securityNote,
     required this.mode,
     required this.isConnected,
+    this.externalAccountId,
   });
 
   final String id;
@@ -16,9 +19,19 @@ class IntegrationSummary {
   final String securityNote;
   final IntegrationMode mode;
   final bool isConnected;
+  final String? externalAccountId;
 }
 
-/// Puerto de estado de integraciones (WhatsApp Cloud API, Culqi Sandbox).
+/// Puerto de estado y vinculación segura de integraciones (WhatsApp Cloud API, Culqi).
 abstract interface class IntegrationsRepository {
   List<IntegrationSummary> loadIntegrations();
+
+  Future<Result<List<IntegrationSummary>>> fetchIntegrations(String businessId);
+
+  Future<Result<IntegrationSummary>> saveChannelConnection({
+    required String businessId,
+    required String channelType,
+    required String externalAccountId,
+    required bool connected,
+  });
 }
